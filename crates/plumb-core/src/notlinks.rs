@@ -385,8 +385,8 @@ pub struct UnusedNotlink {
     pub line: u32,
 }
 
-/// The records of the corpus whose key is not in `used` (the keys of the dismissed mentions),
-/// sorted by (from, to, text, reason), each once.
+/// The records of the corpus whose key is not in `used` (012 FR-002: the keys of the records by
+/// which an occurrence is dismissed, `mentions::used_records`), sorted by (from, to, text, reason), each once.
 pub fn unused(corpus: &Corpus, used: &BTreeSet<OwnedKey>) -> Vec<UnusedNotlink> {
     let Some(text) = corpus.notlinks.as_deref() else {
         return Vec::new();
@@ -525,9 +525,11 @@ pub struct NotlinkRequest<'a> {
     pub reason: &'a str,
 }
 
-/// `plumb notlink <from> <to> --text <text> --reason <reason>` (FR-024): refused unless a
-/// current unlinked mention with the key exists; otherwise the record is added and the file
-/// rewritten canonically. Never touches a knowledge file.
+/// `plumb notlink <from> <to> --text <text> --reason <reason>` (006 FR-024, 012 FR-003): over
+/// the current occurrences the record would apply to (by containment, 012 FR-001), the record
+/// is added (and the file rewritten canonically) when one of them is unlinked; otherwise
+/// `notlink.already-dismissed` when one is dismissed, `notlink.not-unlinked` when all are
+/// linked or marked, `notlink.no-mention` when there are none. Never touches a knowledge file.
 pub fn notlink(corpus: &Corpus, req: &NotlinkRequest<'_>) -> NotlinkRun {
     use crate::mentions::MentionStatus;
     if req.reason.trim().is_empty() {
@@ -565,32 +567,28 @@ pub fn notlink(corpus: &Corpus, req: &NotlinkRequest<'_>) -> NotlinkRun {
         req.text.to_string(),
     );
     let parsed = corpus.parse();
-    // 006 FR-035: an undefined citation (`to = <numbering>:<key>`).
-    let status = if citation {
-        use crate::mentions::CitationState;
-        match crate::mentions::citation_state(corpus, &parsed, &key) {
-            Some(CitationState::Strict) => {
-                let numbering = req.to.split_once(':').map_or("", |(n, _)| n);
-                return refuse(
-                    corpus,
-                    "notlink.strict-numbering",
-                    format!(
-                        "numbering `{numbering}` sets undefined = \"finding\": its undefined citations cannot be recorded as not a link; define the key in a register or correct the citation"
-                    ),
-                );
-            }
-            Some(CitationState::Open) => Some(MentionStatus::Unlinked),
-            Some(CitationState::Dismissed) => Some(MentionStatus::Dismissed),
-            None => None,
-        }
-    } else if path {
-        // 008 FR-013: an unresolved path (`to = path:`, `text` the path as written).
-        crate::mentions::unresolved_state(corpus, &parsed, &key).map(|s| match s {
-            crate::mentions::CitationStatus::Open => MentionStatus::Unlinked,
-            crate::mentions::CitationStatus::Dismissed => MentionStatus::Dismissed,
-        })
+    // 012 FR-003: the occurrences the record would apply to (by containment, FR-001).
+    let covered = crate::mentions::covered_statuses(corpus, &parsed, &key);
+    use crate::mentions::Covered;
+    // 006 FR-035: an undefined citation of a strict numbering cannot be dismissed.
+    if citation && covered.contains(&Covered::Strict) {
+        let numbering = req.to.split_once(':').map_or("", |(n, _)| n);
+        return refuse(
+            corpus,
+            "notlink.strict-numbering",
+            format!(
+                "numbering `{numbering}` sets undefined = \"finding\": its undefined citations cannot be recorded as not a link; define the key in a register or correct the citation"
+            ),
+        );
+    }
+    let status = if covered.contains(&Covered::Open) {
+        Some(MentionStatus::Unlinked)
+    } else if covered.contains(&Covered::Dismissed) {
+        Some(MentionStatus::Dismissed)
+    } else if covered.contains(&Covered::Settled) {
+        Some(MentionStatus::Linked)
     } else {
-        crate::mentions::status_of(corpus, &parsed, &key)
+        None
     };
     match status {
         None => refuse(
@@ -725,8 +723,8 @@ fn resolves(parsed: &crate::Parsed, addr: &str) -> bool {
     Address::parse(addr).is_some_and(|a| !a.is_entry() && parsed.graph.node(&a).is_some())
 }
 
-/// `plumb notlink --prune` (FR-023): remove exactly the unused records (no current unlinked or
-/// dismissed mention has their key); 010 research R9: a `related` record is removed only when
+/// `plumb notlink --prune` (FR-023): remove exactly the unused records (012 FR-002: no current
+/// occurrence is dismissed by them, `mentions::used_records`); 010 research R9: a `related` record is removed only when
 /// one of its addresses no longer resolves. Refused, as `ack --prune`, on a malformed line (it
 /// would be dropped) and on conflicting lines (`notlink.conflict`, exit 1).
 pub fn prune(corpus: &Corpus) -> NotlinkRun {
@@ -737,7 +735,7 @@ pub fn prune(corpus: &Corpus) -> NotlinkRun {
         return run(corpus, NotlinkResult::default(), None);
     };
     let parsed = corpus.parse();
-    let used = crate::mentions::dismissed_keys(corpus, &parsed);
+    let used = crate::mentions::used_records(corpus, &parsed);
     let (kept, mut pruned): (Vec<Notlink>, Vec<Notlink>) = read(text).into_iter().partition(|r| {
         if r.is_related() {
             resolves(&parsed, &r.from) && resolves(&parsed, &r.to)

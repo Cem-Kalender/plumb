@@ -91,3 +91,21 @@ forbid = true
 # addresses = "see-also"   # suggested type for address, name, key and path mentions
 # terms = "uses-term"      # term mentions (needs [terms]); suggested type
 # quiet_terms = ["Batch"]  # declared terms whose mentions are not reported (needs terms)
+# names = ["code", { headings = true }]  # field values and section titles that name their item;
+#                          # a title is a name only when no other heading has it
+# quiet_names = ["Layout"] # names whose mentions are not reported (needs names)
+
+# Optional: files another tool generates (read like every corpus file, never written by plumb;
+# 0.1.10). Uncomment under [corpus] above; see docs/onboarding.md.
+# generated = ["api/**"]
+
+# Optional: a reference type that states replacement (`replaces = true`, default false). A
+# reference of this type states that its source replaces its target; the target, and everything
+# inside it, is superseded: a hard reference to it is the error `ref.superseded` naming the
+# replacement, and `impact`, `requirements` and `graph` show `superseded_by`. Keep it soft, so
+# the replaced item stays readable without making anything stale. plumb never infers the status
+# from words ("replaced by", "withdrawn") or table columns. Uncomment to enable.
+# [ref_types.supersedes]
+# description = "The source replaces the target; the target is no longer in force."
+# class = "soft"
+# replaces = true

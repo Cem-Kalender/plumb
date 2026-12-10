@@ -51,13 +51,20 @@ question for the user, never a link.
 `plumb related` prints a section that has no anchor with an `anchor:` line (in JSON,
 `address: null` and the command in `anchor_command`). Run that command first: it gives the
 section an address. Then link with section addresses (`<id>#<anchor>`) where only that part
-matters: a change elsewhere in the target document then makes nothing stale.
+matters: a change elsewhere in the target document then makes nothing stale. Anchoring keeps
+every decision (a not-a-link record of the document still applies inside its sections); read
+the result's `mention_changes` for what the anchor added or changed, or run the command with
+`--dry-run` first when unsure. When its `title_name` says `common`, the title is now a name
+mentioned in too many documents to review one by one: quiet it with `quiet_names` (see
+`plumb skill maintain`).
 
 ## Rejecting a candidate
 
 Record every rejected candidate, so no agent proposes it again:
 `plumb notlink <subject> <candidate> --related --reason <why>`. Both must be addresses that
 resolve (else `notlink.unknown`); the pair need not be listed by `plumb related` at the time.
+When the whole pair of documents is unrelated, record it with the two document addresses: it
+then covers every section of both.
 
 ## Reading budget
 

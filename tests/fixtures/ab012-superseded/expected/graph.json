@@ -1,0 +1,165 @@
+{
+  "nodes": [
+    {
+      "address": "note-ferry",
+      "kind": "file",
+      "doc_type": "note",
+      "path": "notes/ferry.md",
+      "line": 1,
+      "parent": null,
+      "fields": {
+        "title": "Ferry timetable"
+      }
+    },
+    {
+      "address": "note-new",
+      "kind": "file",
+      "doc_type": "note",
+      "path": "notes/new.md",
+      "line": 1,
+      "parent": null,
+      "fields": {
+        "title": "New harbour plan"
+      }
+    },
+    {
+      "address": "note-new#plan",
+      "kind": "section",
+      "doc_type": "note",
+      "path": "notes/new.md",
+      "line": 8,
+      "parent": "note-new",
+      "fields": null
+    },
+    {
+      "address": "note-old",
+      "kind": "file",
+      "doc_type": "note",
+      "path": "notes/old.md",
+      "line": 1,
+      "parent": null,
+      "fields": {
+        "title": "Old harbour plan"
+      }
+    },
+    {
+      "address": "note-old#scope",
+      "kind": "section",
+      "doc_type": "note",
+      "path": "notes/old.md",
+      "line": 8,
+      "parent": "note-old",
+      "fields": null
+    },
+    {
+      "address": "note-quay",
+      "kind": "file",
+      "doc_type": "note",
+      "path": "notes/quay.md",
+      "line": 1,
+      "parent": null,
+      "fields": {
+        "title": "Quay history"
+      }
+    },
+    {
+      "address": "reg-dec",
+      "kind": "file",
+      "doc_type": "register",
+      "path": "regs/decisions.md",
+      "line": 1,
+      "parent": null,
+      "fields": {
+        "title": "Ferry decisions"
+      }
+    },
+    {
+      "address": "reg-dec@B1",
+      "kind": "entry",
+      "doc_type": "register",
+      "path": "regs/decisions.md",
+      "line": 10,
+      "parent": "reg-dec",
+      "fields": null,
+      "superseded_by": [
+        "reg-dec@B3"
+      ]
+    },
+    {
+      "address": "reg-dec@B2",
+      "kind": "entry",
+      "doc_type": "register",
+      "path": "regs/decisions.md",
+      "line": 11,
+      "parent": "reg-dec",
+      "fields": null
+    },
+    {
+      "address": "reg-dec@B3",
+      "kind": "entry",
+      "doc_type": "register",
+      "path": "regs/decisions.md",
+      "line": 12,
+      "parent": "reg-dec",
+      "fields": null
+    },
+    {
+      "address": "reg-dec@B4",
+      "kind": "entry",
+      "doc_type": "register",
+      "path": "regs/decisions.md",
+      "line": 13,
+      "parent": "reg-dec",
+      "fields": null
+    },
+    {
+      "address": "reg-dec@B5",
+      "kind": "entry",
+      "doc_type": "register",
+      "path": "regs/decisions.md",
+      "line": 14,
+      "parent": "reg-dec",
+      "fields": null
+    }
+  ],
+  "edges": [
+    {
+      "from": "note-ferry",
+      "to": "reg-dec@B1",
+      "type": "requires",
+      "class": "hard",
+      "path": "notes/ferry.md",
+      "line": 7
+    },
+    {
+      "from": "note-quay",
+      "to": "reg-dec@B1",
+      "type": "see-also",
+      "class": "soft",
+      "path": "notes/quay.md",
+      "line": 7
+    },
+    {
+      "from": "reg-dec@B3",
+      "to": "reg-dec@B1",
+      "type": "supersedes",
+      "class": "soft",
+      "path": "regs/decisions.md",
+      "line": 12
+    }
+  ],
+  "cycles": [],
+  "findings": [
+    {
+      "rule": "ref.superseded",
+      "path": "notes/ferry.md",
+      "line": 7,
+      "value": "reg-dec@B1",
+      "message": "`reg-dec@B1` is superseded by `reg-dec@B3`; a hard reference to it depends on what is no longer in force",
+      "fix": "point the reference to a replacement and remove this one, or remove it",
+      "suggestion": "reg-dec@B3",
+      "related": [],
+      "escalation_question": null
+    }
+  ]
+}

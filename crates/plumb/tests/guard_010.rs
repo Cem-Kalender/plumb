@@ -95,9 +95,10 @@ fn corpora(dir: &Path, out: &mut Vec<String>) {
         if rel.starts_with("semantic-") {
             continue;
         }
-        // 011: `followups-*` fixtures are pinned by their own tests (and guard_011); never in
+        // 011: `followups-*` fixtures are pinned by their own tests (and guard_011), 012: `ab012-*`
+        // by theirs (and guard_012); never in
         // this golden, also on a re-bless.
-        if rel.starts_with("followups-") {
+        if rel.starts_with("followups-") || rel.starts_with("ab012-") {
             continue;
         }
         if p.join("plumb.toml").is_file() {
@@ -458,8 +459,8 @@ fn pre_010_outputs_are_unchanged() {
     assert!(by_corpus.len() >= 100, "{} corpora", by_corpus.len());
     let mut changed = Vec::new();
     for (rel, want) in &by_corpus {
-        // 011: `followups-*` is never compared here (see `corpora`).
-        if rel.starts_with("followups-") {
+        // 011: `followups-*` and 012: `ab012-*` are never compared here (see `corpora`).
+        if rel.starts_with("followups-") || rel.starts_with("ab012-") {
             continue;
         }
         assert!(fixtures().join(rel).join("plumb.toml").is_file(), "{rel}");

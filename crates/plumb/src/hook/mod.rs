@@ -491,6 +491,14 @@ fn file_text(
     );
     let r = &run.result;
     let mut head = Vec::new();
+    // 012 FR-045 (contracts/cli.md "Post-edit hook"): an edited generated file's block starts by
+    // saying so.
+    if plumb_core::model::RelPath::new(rel).is_ok_and(|p| corpus.is_generated(&p)) {
+        head.push(format!(
+            "{} is generated ([corpus] generated in plumb.toml): a regeneration overwrites this edit; change the source it is generated from.",
+            render::esc(rel)
+        ));
+    }
     if r.changed_against == Some("none") {
         head.push("plumb: no lock yet — showing all dependents of this file.".to_string());
     }
@@ -613,6 +621,7 @@ fn file_text(
         undefined,
         ambiguous_paths,
         unresolved_paths,
+        not_a_candidate,
     } = plumb_core::mentions::post_edit_block(corpus, parsed, &rel_path, &items);
     // 006 FR-025 (b): a malformed `plumb.notlinks` line: one notice line in the mention block,
     // and the output is incomplete (dismissed mentions may be listed).
@@ -641,14 +650,28 @@ fn file_text(
                 .iter()
                 .chain(&inbound)
                 .map(|m| {
+                    // 012 FR-030: the other-candidate lines after the entry's first line.
+                    let others: String = render::other_candidate_lines(m)
+                        .iter()
+                        .map(|l| format!("\n{l}"))
+                        .collect();
+                    // 012 FR-045: no `link:` or `or mark:` line for a mention in a generated file.
+                    let link: String = m
+                        .link_command
+                        .as_ref()
+                        .map(|l| format!("\n  link: {}", render::esc(l)))
+                        .unwrap_or_default();
+                    let mark: String = m
+                        .marker
+                        .as_ref()
+                        .map(|k| format!("\n  or mark: {k}"))
+                        .unwrap_or_default();
                     format!(
-                        "- {}:{} {} names {}\n  link: {}\n  or mark: {}\n  or not a link: {}",
+                        "- {}:{} {} names {}{others}{link}{mark}\n  or not a link: {}",
                         render::esc(m.path.as_str()),
                         m.line,
                         m.source,
                         m.target,
-                        render::esc(&m.link_command),
-                        m.marker,
                         render::esc(&m.notlink_command)
                     )
                 })
@@ -725,6 +748,20 @@ fn file_text(
                     }
                     e
                 })
+                .collect(),
+            command: "plumb mentions".into(),
+        });
+    }
+    // 012 FR-033: the edited file's `not-a-candidate` markers, after its unresolved paths.
+    if !not_a_candidate.is_empty() {
+        blocks.push(Block {
+            head: Some(
+                "Mention markers that name no file their block's paths can name (advisory):"
+                    .to_string(),
+            ),
+            entries: not_a_candidate
+                .iter()
+                .map(|u| format!("- {}", render::not_a_candidate_line(u)))
                 .collect(),
             command: "plumb mentions".into(),
         });

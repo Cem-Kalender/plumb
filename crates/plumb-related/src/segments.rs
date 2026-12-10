@@ -67,6 +67,10 @@ pub struct Segment {
     /// With `anchor_name_required`: the command with `--anchor <name>` to fill in (text output
     /// only).
     pub anchor_hint: Option<String>,
+    /// 012 FR-045: the segment is in a generated file (`[corpus] generated`): then no
+    /// `anchor_command`, `anchor_name_required` false and no `anchor_hint` (`plumb anchor`
+    /// refuses every heading there).
+    pub generated: bool,
     /// The prose (spec Terms).
     pub prose: String,
     /// The words of the prose, in order.
@@ -142,6 +146,7 @@ fn document_segments(
         })
         .map(|(i, s)| (s.heading_line, i))
         .collect();
+    let generated = corpus.is_generated(&doc.path);
     let mut out = Vec::with_capacity(heads.len() + 1);
     out.push(Segment {
         doc: di,
@@ -163,6 +168,7 @@ fn document_segments(
         anchor_command: None,
         anchor_name_required: false,
         anchor_hint: None,
+        generated,
         prose: String::new(),
         words: Vec::new(),
     });
@@ -181,6 +187,11 @@ fn document_segments(
                 None,
                 None,
             ),
+            // 012 FR-045: no command `plumb anchor` refuses, whatever the derived name.
+            None if generated => {
+                let (within, _) = within_of(parsed, doc, &file, h.start, text.len());
+                (None, Some(within), None, None)
+            }
             None => {
                 let (within, scope) = within_of(parsed, doc, &file, h.start, text.len());
                 let twice = heads
@@ -217,6 +228,7 @@ fn document_segments(
             anchor_name_required: hint.is_some(),
             anchor_hint: hint,
             anchor_command: command,
+            generated,
             prose: String::new(),
             words: Vec::new(),
         });

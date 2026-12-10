@@ -56,7 +56,7 @@ fn summary(e: &Export) -> String {
     let r = &e.result;
     let files = r.nodes.iter().filter(|n| n.kind == "file").count();
     let hard = r.edges.iter().filter(|x| x.class == "hard").count();
-    format!(
+    let mut s = format!(
         "plumb graph: {} ({}, {}), {} ({} hard, {} soft), {}",
         plural(r.nodes.len(), "node", "nodes"),
         plural(files, "file", "files"),
@@ -65,13 +65,37 @@ fn summary(e: &Export) -> String {
         hard,
         r.edges.len() - hard,
         plural(r.cycles.len(), "cycle component", "cycle components"),
-    )
+    );
+    // 012 FR-053: the nodes with `superseded_by` (only when there are any).
+    let superseded = r
+        .nodes
+        .iter()
+        .filter(|n| !n.superseded_by.is_empty())
+        .count();
+    if superseded > 0 {
+        s.push_str(&format!(
+            ", {}",
+            plural(superseded, "superseded node", "superseded nodes")
+        ));
+    }
+    s
 }
 
 fn incomplete(e: &Export) -> String {
+    let findings = &e.result.findings;
+    // 012 FR-052: a `ref.superseded` reference is an edge of the graph; when it is the only kind
+    // of finding, nothing is missing (review 012-us6-1).
+    let kept = |f: &plumb_core::validate::finding::Finding| {
+        f.rule == plumb_core::validate::finding::RuleCode::RefSuperseded
+    };
+    let what = if !findings.is_empty() && findings.iter().all(kept) {
+        "every reference with a finding (ref.superseded) is in the graph"
+    } else {
+        "references and documents with findings are missing from the graph"
+    };
     let mut s = format!(
-        "plumb graph: incomplete: {}; references and documents with findings are missing from the graph",
-        plural(e.result.findings.len(), "finding", "findings")
+        "plumb graph: incomplete: {}; {what}",
+        plural(findings.len(), "finding", "findings")
     );
     if !e.errors.is_empty() {
         s.push_str("; some input could not be processed");

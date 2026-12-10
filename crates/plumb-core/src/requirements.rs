@@ -82,6 +82,10 @@ pub struct RequirementsResult {
     /// malformed line sets `complete: false`; the exit code is unchanged.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub notlinks_problems: Vec<crate::notlinks::NotlinksProblem>,
+    /// 012 FR-053 (additive): the replacements of the queried target when it is superseded,
+    /// sorted; omitted when empty or refused.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub superseded_by: Vec<Address>,
 }
 
 /// A requirements run: the result, whether all input was processed, and the input errors.
@@ -107,6 +111,7 @@ pub fn requirements(corpus: &Corpus, req: &RequirementsRequest<'_>) -> Requireme
         mentions: Vec::new(),
         covers: "declared",
         notlinks_problems: Vec::new(),
+        superseded_by: Vec::new(),
     };
     let mut queried: Option<Address> = None;
     match crate::impact::resolve(corpus, &parsed, req.target) {
@@ -116,6 +121,9 @@ pub fn requirements(corpus: &Corpus, req: &RequirementsRequest<'_>) -> Requireme
         }
         Ok(nodes) => {
             queried = nodes.first().map(|n| parsed.graph.address(*n).clone());
+            if let Some(n) = nodes.first() {
+                result.superseded_by = parsed.superseded.of_node(&parsed.graph, *n);
+            }
             let ctx = Ctx::new(corpus, &parsed);
             let addrs: Vec<&Address> = nodes.iter().map(|n| parsed.graph.address(*n)).collect();
             let walk = ctx.walk(&addrs, None);
@@ -232,6 +240,8 @@ struct Ctx<'a> {
     adj: BTreeMap<NodeIndex, Adj<'a>>,
     /// The references the walk follows besides containment (003 research R6): `class:hard`.
     filter: RefFilter,
+    /// 012 FR-053: `superseded_by` of every entry.
+    superseded: &'a crate::superseded::Superseded,
 }
 
 #[derive(Default)]
@@ -325,6 +335,7 @@ impl<'a> Ctx<'a> {
             spans,
             adj,
             filter: RefFilter::hard(&corpus.schema),
+            superseded: &parsed.superseded,
         }
     }
 
@@ -487,6 +498,7 @@ impl<'a> Ctx<'a> {
                     } else {
                         None
                     },
+                    superseded_by: self.superseded.of_node(g, t),
                 }
             })
             .collect();
@@ -537,6 +549,7 @@ impl<'a> Ctx<'a> {
                 sort_sites(&mut via);
                 RequirementEntry {
                     text: self.text(&address),
+                    superseded_by: self.superseded.of(g, &address),
                     address,
                     distance: 1,
                     class: RefClass::Soft,

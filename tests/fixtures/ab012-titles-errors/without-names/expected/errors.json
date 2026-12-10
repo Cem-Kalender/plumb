@@ -1,0 +1,12 @@
+[
+  {
+    "kind": "schema",
+    "path": "plumb.toml",
+    "line": null,
+    "key": "mentions.quiet_names",
+    "code": "quiet-names-without-names",
+    "message": "quiet names need name mentions: list a name field or `{ headings = true }` in `names` of [mentions]",
+    "cwd": null,
+    "resolved": null
+  }
+]

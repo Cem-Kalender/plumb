@@ -122,13 +122,31 @@ pub fn entry_line(list: &str, e: &ImpactEntry) -> String {
         .iter()
         .map(|l| format!("{}:{}", esc(l.path.as_str()), l.line))
         .collect();
-    format!(
+    let mut s = format!(
         "{list} {} {} ({}) via {}",
         e.distance,
         e.address,
         e.class,
         via.join(", ")
-    )
+    );
+    s.push_str(&superseded_suffix(&e.superseded_by));
+    s
+}
+
+/// 012 FR-053 (contracts/cli.md "Post-edit hook"): ` (superseded by <addresses>)` at the end of
+/// a requirement or dependent line of a superseded item; empty otherwise.
+pub fn superseded_suffix(by: &[plumb_core::model::Address]) -> String {
+    if by.is_empty() {
+        return String::new();
+    }
+    let names: Vec<&str> = by.iter().map(|a| a.as_str()).collect();
+    format!(" (superseded by {})", names.join(", "))
+}
+
+/// 012 FR-053: the line naming the status of a superseded queried target of `impact` or
+/// `requirements` (`target <target> (superseded by …)`); `None` when it is not superseded.
+fn superseded_target_line(target: &str, by: &[plumb_core::model::Address]) -> Option<String> {
+    (!by.is_empty()).then(|| format!("target {}{}", esc(target), superseded_suffix(by)))
 }
 
 /// The `impact` result, one line per item: the refusal, or the changed items, the direct,
@@ -144,6 +162,7 @@ pub fn impact_lines(r: &ImpactResult) -> Vec<String> {
     for c in &r.changed {
         lines.push(format!("{label} {c}"));
     }
+    lines.extend(superseded_target_line(&r.target, &r.superseded_by));
     for e in &r.direct {
         lines.push(entry_line("direct", e));
     }
@@ -209,16 +228,78 @@ pub fn mention_lines(label: Option<&str>, m: &plumb_core::mentions::Mention) -> 
     if let Some(l) = label {
         first = format!("{l} {first}");
     }
+    // 012 FR-045 (contracts/cli.md): from `generated`.
+    if m.generated {
+        first.push_str(
+            " (generated file: record it as not a link or declare the reference in its source)",
+        );
+    }
     let mut lines = vec![first];
+    lines.extend(other_candidate_lines(m));
     if m.status == MentionStatus::Unlinked {
-        lines.push(format!("  link:  {}", esc(&m.link_command)));
-        lines.push(format!("  or mark as a plain mention:  {}", m.marker));
+        // 012 FR-045: a mention in a generated file has neither (plumb never writes there).
+        if let Some(link) = &m.link_command {
+            lines.push(format!("  link:  {}", esc(link)));
+        }
+        if let Some(marker) = &m.marker {
+            lines.push(format!("  or mark as a plain mention:  {marker}"));
+        }
         lines.push(format!(
             "  or record as not a link:  {}",
             esc(&m.notlink_command)
         ));
     }
     lines
+}
+
+/// 012 FR-030 (contracts/cli.md "`plumb mentions`"): one line per other candidate of a path
+/// mention, built from its `other_candidates` members: `  another reading names <path>
+/// (<address>); if that file is meant: <!-- plumb:mention <address> -->`. None for a mention in
+/// a generated file (012 FR-045: the marker would be the finding `generated.marker`).
+pub fn other_candidate_lines(m: &plumb_core::mentions::Mention) -> Vec<String> {
+    if m.generated {
+        return Vec::new();
+    }
+    m.other_candidates
+        .iter()
+        .map(|c| {
+            format!(
+                "  another reading names {} ({}); if that file is meant: <!-- plumb:mention {} -->",
+                esc(c.path.as_str()),
+                c.address,
+                c.address
+            )
+        })
+        .collect()
+}
+
+/// 012 FR-033 (contracts/cli.md "`plumb mentions`"): a `not-a-candidate` marker, built from its
+/// `UnusedMarker` members: the marker, where it is, and each path of its block with its
+/// candidates' paths (`no file` for none), then how to name the meant file.
+pub fn not_a_candidate_line(u: &plumb_core::mentions::UnusedMarker) -> String {
+    let paths: Vec<String> = u
+        .paths
+        .iter()
+        .map(|p| {
+            let cands: Vec<String> = p.candidates.iter().map(|c| esc(c.as_str())).collect();
+            format!(
+                "`{}`: {}",
+                esc(&p.text),
+                if cands.is_empty() {
+                    "no file".to_string()
+                } else {
+                    cands.join(", ")
+                }
+            )
+        })
+        .collect();
+    format!(
+        "Marker <!-- plumb:mention {} --> at {}:{} names no file its paths can name ({}); name one, or write the path from the corpus root (/…) or this file's directory (./…).",
+        esc(&u.target),
+        esc(u.path.as_str()),
+        u.line,
+        paths.join("; ")
+    )
 }
 
 /// One ambiguous name of `plumb mentions` (text). 008 FR-031: the heading source's entry is
@@ -264,7 +345,13 @@ pub fn mentions_lines(r: &plumb_core::mentions::MentionsResult) -> Vec<String> {
         .iter()
         .flat_map(|m| mention_lines(None, m))
         .collect();
+    // 012 FR-033: a `not-a-candidate` marker gets its own line, in the list's place (one line
+    // per element, so MCP's entry blocks stay aligned with `unused_markers`).
     for u in &r.unused_markers {
+        if u.reason == plumb_core::mentions::UnusedReason::NotACandidate {
+            lines.push(not_a_candidate_line(u));
+            continue;
+        }
         lines.push(format!(
             "unused mention marker {}:{}  {} ({} scope): {}",
             esc(u.path.as_str()),
@@ -471,6 +558,72 @@ pub fn mentions_summary(m: &plumb_core::mentions::MentionsRun, strict_paths: boo
         ));
     }
     lines.extend(common_term_lines(r));
+    lines.extend(common_name_lines(r));
+    lines.extend(local_key_lines(r));
+    lines
+}
+
+/// 012 FR-023 (contracts/cli.md "`plumb mentions`"): one line per local key, built from its
+/// `LocalKey` members only, then the line saying how to cite a register there instead. Nothing
+/// without local keys.
+fn local_key_lines(r: &plumb_core::mentions::MentionsResult) -> Vec<String> {
+    if r.local_keys.is_empty() {
+        return Vec::new();
+    }
+    let mut lines: Vec<String> = r
+        .local_keys
+        .iter()
+        .map(|k| {
+            let of: Vec<String> = k.numberings.iter().map(|n| esc(n)).collect();
+            format!(
+                "Local key `{}` in {}:{} ({}'s own label): {} of {}.",
+                esc(&k.key),
+                esc(k.path.as_str()),
+                k.line,
+                esc(&k.document),
+                if k.occurrences == 1 {
+                    "1 occurrence not read as a citation".to_string()
+                } else {
+                    format!("{} occurrences not read as citations", k.occurrences)
+                },
+                of.join(", ")
+            )
+        })
+        .collect();
+    lines.push(
+        "To cite a register's key in such a document, bind the document in the numbering's `binds`."
+            .to_string(),
+    );
+    lines
+}
+
+/// 012 FR-011 (contracts/cli.md "`plumb mentions`"): one line per common name, built from its
+/// `CommonName` members only, then the line naming `[mentions]` and the setting
+/// `quiet_names = [...]` (the entries in force, then every listed common name, each once).
+/// Nothing without common names.
+fn common_name_lines(r: &plumb_core::mentions::MentionsResult) -> Vec<String> {
+    if r.common_names.is_empty() {
+        return Vec::new();
+    }
+    let mut lines: Vec<String> = r
+        .common_names
+        .iter()
+        .map(|c| {
+            format!(
+                "Common name `{}` ({} of {}): open mentions in {} of {} documents ({}); too common to review one by one.",
+                esc(&c.name),
+                esc(&c.field),
+                esc(c.names.as_str()),
+                c.documents,
+                c.scanned,
+                plural(c.mentions, "mention", "mentions")
+            )
+        })
+        .collect();
+    lines.extend(quiet_setting_lines(
+        &r.config.quiet_names,
+        r.common_names.iter().map(|c| c.name.as_str()),
+    ));
     lines
 }
 
@@ -594,6 +747,7 @@ pub fn requirement_body(e: &RequirementEntry) -> String {
     if let Some(t) = &e.text {
         s.push_str(&format!(" — text: {}", esc(t)));
     }
+    s.push_str(&superseded_suffix(&e.superseded_by));
     s
 }
 
@@ -604,6 +758,7 @@ pub fn requirements_lines(r: &RequirementsResult) -> Vec<String> {
         return vec![target_error_line(e)];
     }
     let mut lines: Vec<String> = r.items.iter().map(|a| format!("item {a}")).collect();
+    lines.extend(superseded_target_line(&r.target, &r.superseded_by));
     lines.extend(r.direct.iter().map(|e| requirement_line("direct", e)));
     lines.extend(
         r.transitive
@@ -920,6 +1075,8 @@ pub fn refusal_line(r: &Refusal) -> String {
 /// 010 `anchor` text output (contracts/cli.md): `anchored <address> (<path>:<line>)`,
 /// `already anchored: <address>`, or `refused: <rule> <path>:<line> "<value>"` followed by the
 /// candidate commands (`anchor.ambiguous-heading`) or the hint, each indented by two spaces.
+/// 012: then the mention changes (FR-006) and the title line (FR-013); when the title is common,
+/// the two setting lines of `plumb mentions`, from `title_name.quiet_names`.
 pub fn anchor_lines(r: &plumb_core::edit::anchor::AnchorResult) -> Vec<String> {
     let mut lines = Vec::new();
     if let Some(x) = &r.refused {
@@ -942,16 +1099,313 @@ pub fn anchor_lines(r: &plumb_core::edit::anchor::AnchorResult) -> Vec<String> {
     let Some(address) = &r.address else {
         return lines;
     };
+    let at = match (&r.path, r.line) {
+        (Some(p), Some(l)) => format!(" ({}:{l})", esc(p.as_str())),
+        _ => String::new(),
+    };
     if r.created {
-        let at = match (&r.path, r.line) {
-            (Some(p), Some(l)) => format!(" ({}:{l})", esc(p.as_str())),
-            _ => String::new(),
-        };
         lines.push(format!("anchored {}{at}", esc(address)));
+    } else if r.dry_run && !r.already_anchored {
+        lines.push(format!("would anchor {}{at}", esc(address)));
     } else {
         lines.push(format!("already anchored: {}", esc(address)));
     }
+    if let Some(c) = &r.mention_changes {
+        lines.extend(mention_change_lines(c));
+    }
+    if let Some(t) = &r.title_name {
+        lines.extend(title_name_lines(t, address));
+    }
     lines
+}
+
+/// 012 FR-013 (contracts/cli.md `anchor`): the title line, built from `TitleName` only; when
+/// `common`, the line naming `[mentions]` and the setting `quiet_names = [...]` from
+/// `TitleName.quiet_names` (the entries in force, then the title), as `plumb mentions` prints
+/// them.
+fn title_name_lines(t: &plumb_core::edit::anchor::TitleName, address: &str) -> Vec<String> {
+    if !t.carries_name {
+        return vec![format!(
+            "Title `{}` is no name: {} have it.",
+            esc(&t.title),
+            plural(t.headings, "heading", "headings")
+        )];
+    }
+    let mut lines = vec![format!(
+        "Title `{}` is a name of {} ({}): open mentions in {} of {} documents.",
+        esc(&t.title),
+        esc(address),
+        plural(t.headings, "heading", "headings"),
+        t.documents.unwrap_or(0),
+        t.scanned.unwrap_or(0)
+    )];
+    if t.common == Some(true) {
+        lines.extend(quiet_setting_lines(&t.quiet_names, []));
+    }
+    lines
+}
+
+/// The two lines of the `quiet_names` setting (012 FR-011, FR-013): the line naming
+/// `[mentions]`, then `quiet_names = [...]` as valid TOML: the entries in force (as written, in
+/// their order), then `names` not yet listed, each once.
+fn quiet_setting_lines<'n>(
+    quiet: &[String],
+    names: impl IntoIterator<Item = &'n str>,
+) -> Vec<String> {
+    let mut entries: Vec<&str> = quiet.iter().map(String::as_str).collect();
+    for n in names {
+        if !entries.contains(&n) {
+            entries.push(n);
+        }
+    }
+    let entries: Vec<String> = entries.into_iter().map(toml_basic_string).collect();
+    vec![
+        "To stop reporting their mentions, set in plumb.toml under [mentions]:".to_string(),
+        format!("quiet_names = [{}]", entries.join(", ")),
+    ]
+}
+
+/// 012 FR-006 (contracts/cli.md `anchor`): the count line, one `added:` line per (list,
+/// mentioned item, kind, status) group of added occurrences and one per added element of
+/// another list, one `removed:` line per removed element, one `changed:` line per changed pair
+/// that is not a move.
+pub fn mention_change_lines(c: &plumb_core::mention_changes::MentionChanges) -> Vec<String> {
+    use plumb_core::mention_changes::{MentionElement, is_move};
+    let n = &c.counts;
+    let mut head = format!(
+        "Mention changes: {} added",
+        n.added.unlinked + n.added.linked + n.added.marked + n.added.dismissed + n.added.other
+    );
+    let by_status: Vec<String> = [
+        (n.added.unlinked, "unlinked"),
+        (n.added.linked, "linked"),
+        (n.added.marked, "marked"),
+        (n.added.dismissed, "dismissed"),
+        (n.added.other, "other"),
+    ]
+    .iter()
+    .filter(|(k, _)| *k > 0)
+    .map(|(k, s)| format!("{k} {s}"))
+    .collect();
+    if !by_status.is_empty() {
+        head.push_str(&format!(" ({})", by_status.join(", ")));
+    }
+    head.push_str(&format!(", {} removed, {} changed", n.removed, n.changed));
+    if n.moved > 0 {
+        head.push_str(&format!(" ({} moved: decisions kept)", n.moved));
+    }
+    let mut lines = vec![head];
+    // Added occurrences by (mentioned item, kind, status), in the order of their first element.
+    // (mentioned item, kind, status), the count, the documents.
+    type Group = ((String, &'static str, &'static str), usize, Vec<String>);
+    let mut groups: Vec<Group> = Vec::new();
+    let mut others = Vec::new();
+    for e in &c.added {
+        match &e.element {
+            MentionElement::Mention(m) => {
+                let k = (
+                    m.target.as_str().to_string(),
+                    m.kind.as_str(),
+                    m.status.as_str(),
+                );
+                let path = m.path.as_str().to_string();
+                match groups.iter_mut().find(|g| g.0 == k) {
+                    Some(g) => {
+                        g.1 += 1;
+                        if !g.2.contains(&path) {
+                            g.2.push(path);
+                        }
+                    }
+                    None => groups.push((k, 1, vec![path])),
+                }
+            }
+            other => others.push(format!("  added: {}", element_text(other))),
+        }
+    }
+    for ((target, kind, status), count, docs) in groups {
+        lines.push(format!(
+            "  added: {} of {} in {}",
+            plural(
+                count,
+                &format!("{status} {kind} mention"),
+                &format!("{status} {kind} mentions")
+            ),
+            esc(&target),
+            plural(docs.len(), "document", "documents")
+        ));
+    }
+    lines.extend(others);
+    for e in &c.removed {
+        lines.push(format!("  removed: {}", element_text(&e.element)));
+    }
+    for p in &c.changed {
+        if is_move(&p.before, &p.after) {
+            continue;
+        }
+        lines.push(format!("  changed: {}", changed_text(&p.before, &p.after)));
+    }
+    lines
+}
+
+/// One element of the mention report on one line.
+fn element_text(e: &plumb_core::mention_changes::MentionElement) -> String {
+    use plumb_core::mention_changes::MentionElement as E;
+    let at =
+        |p: &plumb_core::model::RelPath, l: u32, c: u32| format!("{}:{l}:{c}", esc(p.as_str()));
+    match e {
+        E::Mention(m) => format!(
+            "{} {} ({} {} mention of {})",
+            at(&m.path, m.line, m.column),
+            esc(&m.text),
+            m.status.as_str(),
+            m.kind.as_str(),
+            esc(m.target.as_str())
+        ),
+        E::Undefined(u) => format!(
+            "{} {} (undefined key of {})",
+            at(&u.path, u.line, u.column),
+            esc(&u.text),
+            esc(&u.numbering)
+        ),
+        E::UnresolvedPath(u) => format!(
+            "{} {} (unresolved path)",
+            at(&u.path, u.line, u.column),
+            esc(&u.text)
+        ),
+        E::AmbiguousPath(a) => format!(
+            "{} {} (ambiguous path)",
+            at(&a.path, a.line, a.column),
+            esc(&a.text)
+        ),
+        E::AmbiguousKey(k) => format!("ambiguous key {} ({})", esc(&k.key), esc(&k.numbering)),
+        E::AmbiguousName(n) => format!("ambiguous name {} ({})", esc(&n.name), esc(&n.field)),
+        E::UnusedMarker(u) => format!(
+            "{}:{} unused marker {} ({})",
+            esc(u.path.as_str()),
+            u.line,
+            esc(&u.target),
+            u.reason.as_str()
+        ),
+        E::UnusedNotlink(u) => format!(
+            "unused record {} {} {}",
+            esc(&u.from),
+            esc(&u.to),
+            serde_json::to_string(&u.text).expect("strings serialize")
+        ),
+        E::LocalKey(k) => format!(
+            "{}:{} local key {} ({})",
+            esc(k.path.as_str()),
+            k.line,
+            esc(&k.key),
+            plural(k.occurrences, "occurrence", "occurrences")
+        ),
+    }
+}
+
+/// A changed pair that is not a move: its place and text, then each differing member as
+/// `before → after` (the mentioned item and the status unlabelled, every other member by its
+/// name; the commands and the marker built from the items left out).
+fn changed_text(
+    before: &plumb_core::mention_changes::MentionElement,
+    after: &plumb_core::mention_changes::MentionElement,
+) -> String {
+    use plumb_core::mention_changes::{MentionElement as E, differing_members};
+    let place = match after {
+        E::Mention(m) => format!(
+            "{}:{}:{} {}",
+            esc(m.path.as_str()),
+            m.line,
+            m.column,
+            esc(&m.text)
+        ),
+        E::Undefined(u) => format!(
+            "{}:{}:{} {}",
+            esc(u.path.as_str()),
+            u.line,
+            u.column,
+            esc(&u.text)
+        ),
+        E::UnresolvedPath(u) => {
+            format!(
+                "{}:{}:{} {}",
+                esc(u.path.as_str()),
+                u.line,
+                u.column,
+                esc(&u.text)
+            )
+        }
+        E::AmbiguousPath(a) => {
+            format!(
+                "{}:{}:{} {}",
+                esc(a.path.as_str()),
+                a.line,
+                a.column,
+                esc(&a.text)
+            )
+        }
+        E::UnusedMarker(u) => format!(
+            "{}:{} marker {}",
+            esc(u.path.as_str()),
+            u.line,
+            esc(&u.target)
+        ),
+        E::LocalKey(k) => format!("{} local key {}", esc(k.path.as_str()), esc(&k.key)),
+        other => element_text(other),
+    };
+    let (b, a) = (before.to_value(), after.to_value());
+    let mut members = differing_members(before, after);
+    // The commands and the marker follow from the other members; named only when nothing
+    // else differs (review 012-us1-1: never a bare place).
+    let commands = members
+        .iter()
+        .any(|m| m == "link_command" || m == "notlink_command");
+    let marker = members.iter().any(|m| m == "marker");
+    members.retain(|m| !["link_command", "notlink_command", "marker"].contains(&m.as_str()));
+    // The mentioned item and the status first, unlabelled.
+    members.sort_by_key(|m| match m.as_str() {
+        "target" => 0,
+        "status" => 1,
+        _ => 2,
+    });
+    let parts: Vec<String> = members
+        .iter()
+        .map(|m| {
+            let t = format!("{} → {}", value_text(&b[m]), value_text(&a[m]));
+            if m == "target" || m == "status" {
+                t
+            } else {
+                format!("{m} {t}")
+            }
+        })
+        .collect();
+    if parts.is_empty() {
+        let what = match (commands, marker) {
+            (true, true) => "commands and marker changed",
+            (true, false) => "commands changed",
+            (false, true) => "marker changed",
+            (false, false) => "changed",
+        };
+        format!("{place} {what}")
+    } else {
+        format!("{place} {}", parts.join(", "))
+    }
+}
+
+/// A member's value on one line: a string as it is, `none` for null, a list as `[a, b]`.
+fn value_text(v: &serde_json::Value) -> String {
+    match v {
+        serde_json::Value::Null => "none".to_string(),
+        serde_json::Value::String(s) => esc(s),
+        serde_json::Value::Array(items) => format!(
+            "[{}]",
+            items.iter().map(value_text).collect::<Vec<_>>().join(", ")
+        ),
+        serde_json::Value::Object(o) => match o.get("address").or_else(|| o.get("path")) {
+            Some(x) => value_text(x),
+            None => esc(&v.to_string()),
+        },
+        other => other.to_string(),
+    }
 }
 
 /// `notlink` text output (as `ack`'s): one line per added or pruned record, the refusal, the
@@ -1807,5 +2261,53 @@ mod tests {
         let line = finding_line(&f);
         assert!(!line.contains('\n'), "{line}");
         assert!(line.ends_with("; see b.md:2, c\\td.md:3"), "{line}");
+    }
+
+    /// Review 012-us1-1 nit: a changed pair that differs only in its commands or its marker
+    /// still says what changed, never just the place.
+    #[test]
+    fn changed_text_names_commands_or_marker_when_nothing_else_differs() {
+        use plumb_core::mention_changes::MentionElement;
+        use plumb_core::mentions::{Mention, MentionKind, MentionStatus};
+        let addr = |s: &str| plumb_core::model::Address::parse(s).unwrap();
+        let m = |link: &str, marker: &str| {
+            MentionElement::Mention(Mention {
+                path: RelPath::new("notes/a.md").unwrap(),
+                line: 3,
+                column: 5,
+                source: addr("note-a"),
+                target: addr("note-b"),
+                kind: MentionKind::Address,
+                text: "note-b".into(),
+                status: MentionStatus::Unlinked,
+                ref_type: None,
+                link_command: Some(link.into()),
+                marker: Some(marker.into()),
+                notlink_command: "plumb notlink x".into(),
+                other_candidates: Vec::new(),
+                generated: false,
+            })
+        };
+        assert_eq!(
+            changed_text(
+                &m("plumb link a", "<!-- m -->"),
+                &m("plumb link b", "<!-- m -->")
+            ),
+            "notes/a.md:3:5 note-b commands changed"
+        );
+        assert_eq!(
+            changed_text(
+                &m("plumb link a", "<!-- m -->"),
+                &m("plumb link a", "<!-- n -->")
+            ),
+            "notes/a.md:3:5 note-b marker changed"
+        );
+        assert_eq!(
+            changed_text(
+                &m("plumb link a", "<!-- m -->"),
+                &m("plumb link b", "<!-- n -->")
+            ),
+            "notes/a.md:3:5 note-b commands and marker changed"
+        );
     }
 }

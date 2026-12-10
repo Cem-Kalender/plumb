@@ -132,6 +132,20 @@
           "items": {
             "$ref": "#/$defs/CommonTerm"
           }
+        },
+        "common_names": {
+          "description": "012 FR-011: the common names, sorted by (`documents` descending, `name`, `names`); in a\nnarrowed or `--touched` run only those with an `unlinked` mention in the scope; omitted\nwhen empty.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CommonName"
+          }
+        },
+        "local_keys": {
+          "description": "012 FR-023: the local labels that change a result, sorted by (`path`, `line`, `key`);\nnarrowed by document (every listing mode); omitted when empty.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LocalKey"
+          }
         }
       },
       "required": [
@@ -220,16 +234,33 @@
           ]
         },
         "link_command": {
-          "description": "Resolution 1: the `plumb link` command that declares the reference (with the suggested\ntype, or a placeholder naming the hard and soft reference types), shell-quoted.",
-          "type": "string"
+          "description": "Resolution 1: the `plumb link` command that declares the reference (with the suggested\ntype, or a placeholder naming the hard and soft reference types), shell-quoted. 012\nFR-045: omitted for a mention in a generated file (`link` refuses a write there).",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "marker": {
-          "description": "Resolution 2: the mention marker stating that the mention is not a reference.",
-          "type": "string"
+          "description": "Resolution 2: the mention marker stating that the mention is not a reference. 012\nFR-045: omitted for a mention in a generated file (a marker there is the finding\n`generated.marker`).",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "notlink_command": {
           "description": "006 resolution 3: the `plumb notlink` command that records that the text is not a link\n(with a placeholder for the reason), shell-quoted.",
           "type": "string"
+        },
+        "other_candidates": {
+          "description": "012 FR-030 (advisory): on a path mention the ranking resolved without a selecting\nmarker, every other file its readings name (the mentioning file included), sorted by\n`path`; a mention marker in the same block naming one selects it. Omitted when empty:\nalways for other kinds, marker-selected and self mentions. Never read by a status, a\ncount, a finding, `--apply` or `lock`.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/OtherCandidate"
+          }
+        },
+        "generated": {
+          "description": "012 FR-045: `true` when the mentioning item is in a generated file (`[corpus]\ngenerated`): plumb never writes there (`link` and `--apply` refuse), so record it as not\na link or declare the reference in the file's source. Omitted when false.",
+          "type": "boolean"
         }
       },
       "required": [
@@ -241,8 +272,6 @@
         "kind",
         "text",
         "status",
-        "link_command",
-        "marker",
         "notlink_command"
       ]
     },
@@ -291,6 +320,24 @@
         }
       ]
     },
+    "OtherCandidate": {
+      "description": "012 data-model.md `Mention.other_candidates` (FR-030): another file the readings of a\nmention's written path name.",
+      "type": "object",
+      "properties": {
+        "path": {
+          "description": "The file's corpus path.",
+          "$ref": "#/$defs/RelPath"
+        },
+        "address": {
+          "description": "The item the path would name in it (006 FR-013's fragment rule): the file, or its\nsection.",
+          "$ref": "#/$defs/Address"
+        }
+      },
+      "required": [
+        "path",
+        "address"
+      ]
+    },
     "UnusedMarker": {
       "description": "data-model.md `UnusedMarker`: a mention marker that marks nothing (never a finding).",
       "type": "object",
@@ -312,6 +359,13 @@
         },
         "reason": {
           "$ref": "#/$defs/UnusedReason"
+        },
+        "paths": {
+          "description": "012 FR-033: for a `not-a-candidate` marker, each path occurrence of its block; omitted\nwhen empty (every other reason).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MarkerPath"
+          }
         }
       },
       "required": [
@@ -359,7 +413,33 @@
           "description": "Every mention it covers is linked by a declared reference.",
           "type": "string",
           "const": "redundant"
+        },
+        {
+          "description": "012 FR-033: an inline marker in a block with a path occurrence that covers no mention\nand names a file that is no candidate and no suffix match of any path of the block.\nListed in every listing mode.",
+          "type": "string",
+          "const": "not-a-candidate"
         }
+      ]
+    },
+    "MarkerPath": {
+      "description": "012 data-model.md `UnusedMarker.paths` (FR-033): a path occurrence of a `not-a-candidate`\nmarker's block.",
+      "type": "object",
+      "properties": {
+        "text": {
+          "description": "The path as written (a link destination without its `#fragment`).",
+          "type": "string"
+        },
+        "candidates": {
+          "description": "The corpus paths of its candidates (the files its readings name), sorted; empty for an\nunresolved path.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RelPath"
+          }
+        }
+      },
+      "required": [
+        "text",
+        "candidates"
       ]
     },
     "AmbiguousName": {
@@ -486,6 +566,13 @@
           "items": {
             "type": "string"
           }
+        },
+        "quiet_names": {
+          "description": "012 FR-012: `[mentions] quiet_names` as written; omitted when empty.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       },
       "required": [
@@ -577,7 +664,12 @@
         "citation.ambiguous",
         "path.unresolved",
         "path.ambiguous",
-        "quiet-term.unknown"
+        "quiet-term.unknown",
+        "quiet-name.unknown",
+        "generated.marker",
+        "generated.unknown",
+        "ref.superseded",
+        "generated.file"
       ]
     },
     "UnusedNotlink": {
@@ -922,6 +1014,95 @@
         "documents",
         "scanned",
         "mentions"
+      ]
+    },
+    "CommonName": {
+      "description": "012 data-model.md `CommonName` (FR-011): a name (a field value or a section title) with an\nopen name mention in D of the N scanned documents, D² > N, counted per (mentioned item,\ncarried value, name source). Every count is corpus-wide, in every mode.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "The value as carried (a folded value: its smallest spelling as written).",
+          "type": "string"
+        },
+        "field": {
+          "description": "The field name, or `#heading` for a section title.",
+          "type": "string"
+        },
+        "names": {
+          "description": "The mentioned item.",
+          "$ref": "#/$defs/Address"
+        },
+        "documents": {
+          "description": "D: the documents with a usable ID holding an `unlinked` name mention of it.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "scanned": {
+          "description": "N: the scanned documents (documents with a usable ID).",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "mentions": {
+          "description": "The `unlinked` name mentions of it.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "name",
+        "field",
+        "names",
+        "documents",
+        "scanned",
+        "mentions"
+      ]
+    },
+    "LocalKey": {
+      "description": "012 data-model.md `LocalKey` (spec FR-023): a key that a document which is a register of no\nnumbering writes in a defining shape, its own label (FR-020), with the occurrences of it in\nthat document that are therefore no citation (FR-021).",
+      "type": "object",
+      "properties": {
+        "path": {
+          "description": "The document's file.",
+          "$ref": "#/$defs/RelPath"
+        },
+        "document": {
+          "description": "The document's ID.",
+          "type": "string"
+        },
+        "key": {
+          "description": "The key as written at its first defining block.",
+          "type": "string"
+        },
+        "line": {
+          "description": "That block's line.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "numberings": {
+          "description": "The numberings applying at the document whose key this is (names, sorted).",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "occurrences": {
+          "description": "The occurrences of the key in the document that are no citation, the defining ones\nincluded (an occurrence in a region a matching numbering binds is a citation, FR-022).",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "path",
+        "document",
+        "key",
+        "line",
+        "numberings",
+        "occurrences"
       ]
     },
     "OutputError": {

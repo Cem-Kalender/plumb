@@ -82,9 +82,10 @@ fn corpora(dir: &Path, out: &mut Vec<String>) {
         if rel.starts_with("register-precision") || rel.starts_with("resolution-") {
             continue;
         }
-        // 011: `followups-*` fixtures are pinned by their own tests (and guard_011); never in
+        // 011: `followups-*` fixtures are pinned by their own tests (and guard_011), 012: `ab012-*`
+        // by theirs (and guard_012); never in
         // this golden, also on a re-bless.
-        if rel.starts_with("followups-") {
+        if rel.starts_with("followups-") || rel.starts_with("ab012-") {
             continue;
         }
         if p.join("plumb.toml").is_file() {
@@ -167,8 +168,8 @@ fn schemas_without_007_keys_change_no_output() {
     assert!(want.len() >= 100, "{} corpora", want.len());
     let mut changed = Vec::new();
     for (rel, expected) in &want {
-        // 011: `followups-*` is never compared here (see `corpora`).
-        if rel.starts_with("followups-") {
+        // 011: `followups-*` and 012: `ab012-*` are never compared here (see `corpora`).
+        if rel.starts_with("followups-") || rel.starts_with("ab012-") {
             continue;
         }
         assert!(fixtures().join(rel).join("plumb.toml").is_file(), "{rel}");

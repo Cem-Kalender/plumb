@@ -1,0 +1,12 @@
+[
+  {
+    "kind": "schema",
+    "path": "plumb.toml",
+    "line": null,
+    "key": "corpus.generated",
+    "code": "invalid-value",
+    "message": "invalid glob `api/[`: error parsing glob 'api/[': unclosed character class; missing ']'",
+    "cwd": null,
+    "resolved": null
+  }
+]

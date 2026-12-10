@@ -178,29 +178,21 @@ fn h03_the_heading_itself_is_not_a_mention() {
     );
 }
 
+/// 012 FR-010 replaces this row: the title of sections in two other documents is no name (was
+/// ambiguous), so `Archive rules` leaves `ambiguous_names` and the occurrence is nothing.
 #[test]
-fn h04_title_of_sections_in_two_other_documents_is_ambiguous() {
+fn h04_title_of_sections_in_two_other_documents_is_no_name() {
     check("H4", &VARIANTS);
-    assert_eq!(
-        ambiguous_named("plumb", "Archive rules"),
-        [
-            json!({ "name": "Archive rules", "field": "#heading", "documents": [],
-                 "sections": ["policy-archive#rules", "policy-ledger#rules"] })
-        ]
-    );
+    assert!(ambiguous_named("plumb", "Archive rules").is_empty());
     assert!(ambiguous_named("none", "Archive rules").is_empty());
 }
 
+/// 012 FR-010 replaces this row: the title of two sections of the mentioning document is no name
+/// (was ambiguous), so `Exceptions` leaves `ambiguous_names` and the occurrence is nothing.
 #[test]
-fn h05_title_of_two_sections_of_the_mentioning_document_is_ambiguous() {
+fn h05_title_of_two_sections_of_the_mentioning_document_is_no_name() {
     check("H5", &VARIANTS);
-    assert_eq!(
-        ambiguous_named("plumb", "Exceptions"),
-        [
-            json!({ "name": "Exceptions", "field": "#heading", "documents": [],
-                 "sections": ["policy-ledger#exceptions-close", "policy-ledger#exceptions-intake"] })
-        ]
-    );
+    assert!(ambiguous_named("plumb", "Exceptions").is_empty());
 }
 
 #[test]
@@ -616,6 +608,8 @@ const KINDS_TITLES: &str = "a document, section, configured name, section title 
 const KINDS_NONE: &str = "a document, section, configured name or numbered key";
 const SPAN_SENTENCE: &str =
     "A code span that holds exactly an ID, a key, a name or a term counts as text naming it.";
+/// 012 FR-014: the guide's sentence for FR-010 (with `{ headings = true }`).
+const TITLE_RULE: &str = "A section title names its section only when no other heading of the corpus (anchored or not) has the same title; a title that several headings share names nothing.";
 
 fn guide(schema_text: &str, access: Access) -> String {
     generate_for(
@@ -649,11 +643,15 @@ fn guide_names_section_titles_and_code_spans() {
         assert!(none.contains(KINDS_NONE));
         assert!(!none.contains("section title"));
         assert!(!none.contains(SPAN_SENTENCE));
-        // The only difference between `none` and `plumb` is the two additions.
+        // The only difference between `none` and `plumb` is the two additions, and (012 FR-014)
+        // the title rule of FR-010.
+        assert_eq!(covers(&plumb).matches(TITLE_RULE).count(), 1, "{access:?}");
+        assert!(!none.contains(TITLE_RULE));
         assert_eq!(
             plumb
                 .replace(KINDS_TITLES, KINDS_NONE)
-                .replace(&format!(" {SPAN_SENTENCE}"), ""),
+                .replace(&format!(" {SPAN_SENTENCE}"), "")
+                .replace(&format!(" {TITLE_RULE}"), ""),
             none,
             "{access:?}"
         );

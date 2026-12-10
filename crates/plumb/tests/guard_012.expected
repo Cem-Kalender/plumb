@@ -1,0 +1,114 @@
+# 012 T002 survey (research R11), on c1d5710 (0.1.9) code, 2026-12-09. Read by guard_012.rs and
+# guard_012_paths.rs. Hand-written from a throwaway scan (not committed): the 0.1.9 outputs of
+# every guard_012 run (PLUMB_GUARD_012_DUMP), `plumb.notlinks` records against `mentions --all`
+# and `graph` containment, the parsed blocks of every document of every corpus with numberings,
+# the candidates and markers of every path occurrence of every corpus (an instrumented 0.1.9
+# `scan_paths`), the `plumb guide` sections, and a grep for plumb comments after table rows.
+#
+# Lines (tab-separated):
+#   run<TAB>fixture<TAB>command<TAB>story<TAB>why        a guard_012 (fixture, command) whose
+#       output the story changes; guard_012 re-blesses exactly these with
+#       PLUMB_GUARD_012_BLESS=<story> once the story is checked in.
+#   path<TAB>fixture<TAB>file<TAB>line<TAB>column<TAB>story<TAB>why   a guard_012_paths element
+#       allowed to differ once its story is checked in.
+#   checked-in<TAB>story    appended at the story's checkpoint (T014, T022, T028, T035, …).
+#
+# (a) US1, records that start to apply by containment (FR-001): fixtures with plumb.notlinks:
+#     notlinks-basic, notlinks-malformed, notlinks-union-merge, numbering, followups-paths,
+#     followups-terms, semantic-related. No record's `from` or `to` strictly contains the item
+#     of an occurrence with its text that it does not already match exactly: none. (numbering's
+#     `ctl:CTL-8` record matches an undefined citation of a strict numbering, never dismissed,
+#     FR-002: unused before and after; notlinks-malformed's `Ledger` line is malformed.) No
+#     run and no path element changes by US1; its anchor goldens are not guard runs (T014).
+# (b) US2, titles carried by anchored sections that another heading shares (FR-010): only
+#     resolution-titles has `{ headings = true }`; `Archive rules` (policy-archive#rules,
+#     policy-ledger#rules) and `Exceptions` (policy-ledger#exceptions-intake,
+#     policy-ledger#exceptions-close) leave `ambiguous_names` (008 rows H4, H5); no other
+#     output shows them. Common names (FR-011, D² > N over open name mentions): none in any
+#     fixture.
+# (c) US3, blocks of a defining shape (table row, top-level list item, heading 2–6) starting
+#     with a key in a document that is a register of no numbering: none in any fixture with
+#     numberings (entries, entries-errors, numbering, numbering-schema-errors/*, onboarding,
+#     register-precision*, resolution-keys*, resolution-titles, semantic-gold,
+#     semantic-related). Only the guide changes (h).
+# (d) US4, path mentions resolved by the ranking with two or more candidates and no selecting
+#     marker (they gain `other_candidates`; no outcome changes): path-mentions (1),
+#     register-precision (12), resolution-paths (8); each listed below in `mentions --all` and in
+#     every run that prints the occurrence (impact of its target document, requirements of its
+#     source document, the post-edit hooks whose edited file is the target). Markers that become
+#     `not-a-candidate`: resolution-paths P17 (services/billing/docs/guide/invoicing.md:21,
+#     doc-policies) and U10 (docs/missing.md:19, doc-policies), in `mentions --all` only (the
+#     post-edit hook's edited file is services/billing/CLAUDE.md). No marker selects a suffix
+#     match (no path occurrence without candidates has a marker other than U10's). No path
+#     element changes outcome (guard_012_paths: no `path` line).
+# (e) US4, plumb comments after a table row's last cell: none in any fixture.
+# (f) `generated`, `quiet_names` and `replaces` are new keys: no existing fixture uses them, so
+#     US5, US6 and FR-012 change no guarded run. (US5's init draft question, FR-046, changes the
+#     agent-ready init goldens, which are not guard pairs.)
+# (g) `related --all` on the related fixtures (followups-paths, followups-terms, semantic-anchor,
+#     semantic-gold, semantic-related): no record newly dismissing by containment (a), no
+#     `{ headings = true }` (b), no local label (c), no suffix-selecting marker (d): no pair
+#     moves; no line.
+# (h) `guide`: the numbering section of every corpus with numberings (US3, FR-025); the
+#     mentions section of resolution-titles (US2, FR-014); the "Paths in sub-projects" section
+#     where `path_roots` is set (US4, FR-034); no corpus sets `unresolved_paths = "finding"`
+#     among the guard corpora ("File paths": none).
+# T051 check (Polish): every listed hash moved in its story's commit and no other hash moved.
+#     The survey's line `register-precision impact billing-tariffs` (US4) was removed: the
+#     occurrence it named (invoicing.md:20:58) is a mention of billing-decisions#rfc-log (listed
+#     under `impact billing-decisions`); billing-tariffs' own mention there (20:19) has no other
+#     candidate, so that output did not change. US6 changes no guarded run ((f)).
+run	resolution-titles	mentions --all	US2	(b) ambiguous_names loses `Archive rules` and `Exceptions` (#heading; 008 H4, H5)
+run	resolution-titles	guide	US2	(h) mentions section: FR-010 sentence (headings = true)
+run	entries	guide	US3	(h) "Numbered items": local-label rule per numbering (FR-025)
+run	entries-errors	guide	US3	(h) "Numbered items": local-label rule per numbering (FR-025)
+run	numbering	guide	US3	(h) "Numbered items": local-label rule per numbering (FR-025)
+run	numbering-schema-errors/unknown-register	guide	US3	(h) "Numbered items": local-label rule per numbering (FR-025)
+run	onboarding	guide	US3	(h) "Numbered items": local-label rule per numbering (FR-025)
+run	register-precision	guide	US3	(h) "Numbered items": local-label rule per numbering (FR-025)
+run	register-precision-errors	guide	US3	(h) "Numbered items": local-label rule per numbering (FR-025)
+run	register-precision-titles	guide	US3	(h) "Numbered items": local-label rule per numbering (FR-025)
+run	resolution-keys	guide	US3	(h) "Numbered items": local-label rule per numbering (FR-025)
+run	resolution-keys-errors	guide	US3	(h) "Numbered items": local-label rule per numbering (FR-025)
+run	resolution-titles	guide	US3	(h) "Numbered items": local-label rule per numbering (FR-025)
+run	register-precision	guide	US4	(h) "Paths in sub-projects": other_candidates and markers (FR-034)
+run	register-precision-errors	guide	US4	(h) "Paths in sub-projects": other_candidates and markers (FR-034)
+run	resolution-paths	guide	US4	(h) "Paths in sub-projects": other_candidates and markers (FR-034)
+run	resolution-paths	mentions --all	US4	(d) not-a-candidate: unused_markers at services/billing/docs/guide/invoicing.md:21 (P17) and docs/missing.md:19 (U10)
+run	path-mentions	impact def-checklist-docs	US4	(d) other_candidates on docs/overview.md:12:4
+run	path-mentions	mentions --all	US4	(d) other_candidates on docs/overview.md:12:4
+run	path-mentions	requirements def-overview	US4	(d) other_candidates on docs/overview.md:12:4
+run	register-precision	hook claude post-edit	US4	(d) other_candidates on services/billing/CLAUDE.md:10:15, services/billing/docs/guide/refunds.md:15:24
+run	register-precision	hook codex post-edit	US4	(d) other_candidates on services/billing/CLAUDE.md:10:15, services/billing/docs/guide/refunds.md:15:24
+run	register-precision	hook copilot post-edit (claude)	US4	(d) other_candidates on services/billing/CLAUDE.md:10:15, services/billing/docs/guide/refunds.md:15:24
+run	register-precision	hook cursor post-edit (claude)	US4	(d) other_candidates on services/billing/CLAUDE.md:10:15, services/billing/docs/guide/refunds.md:15:24
+run	register-precision	hook gemini post-edit	US4	(d) other_candidates on services/billing/CLAUDE.md:10:15, services/billing/docs/guide/refunds.md:15:24
+run	register-precision	impact agent-billing	US4	(d) other_candidates on services/billing/docs/guide/refunds.md:15:24
+run	register-precision	impact billing-decisions	US4	(d) other_candidates on services/billing/CLAUDE.md:10:15, services/billing/docs/guide/dunning.md:15:40, services/billing/docs/guide/invoicing.md:13:24, services/billing/docs/guide/invoicing.md:20:58
+run	register-precision	impact billing-glossary	US4	(d) other_candidates on services/billing/docs/guide/refunds.md:13:27
+run	register-precision	impact billing-overview	US4	(d) other_candidates on services/billing/docs/guide/exports.md:15:23, services/billing/docs/guide/invoicing.md:14:28
+run	register-precision	impact billing-retention	US4	(d) other_candidates on services/billing/docs/guide/exports.md:16:35, services/billing/docs/guide/refunds.md:14:33
+run	register-precision	impact billing-runbook	US4	(d) other_candidates on services/billing/docs/guide/dunning.md:13:31, services/billing/docs/guide/refunds.md:16:41
+run	register-precision	mentions --all	US4	(d) other_candidates on services/billing/CLAUDE.md:10:15, services/billing/docs/guide/dunning.md:13:31, services/billing/docs/guide/dunning.md:15:40, services/billing/docs/guide/exports.md:15:23, services/billing/docs/guide/exports.md:16:35, services/billing/docs/guide/invoicing.md:13:24, services/billing/docs/guide/invoicing.md:14:28, services/billing/docs/guide/invoicing.md:20:58, services/billing/docs/guide/refunds.md:13:27, services/billing/docs/guide/refunds.md:14:33, services/billing/docs/guide/refunds.md:15:24, services/billing/docs/guide/refunds.md:16:41
+run	register-precision	requirements agent-billing	US4	(d) other_candidates on services/billing/CLAUDE.md:10:15
+run	register-precision	requirements billing-guide-dunning	US4	(d) other_candidates on services/billing/docs/guide/dunning.md:13:31, services/billing/docs/guide/dunning.md:15:40
+run	register-precision	requirements billing-guide-exports	US4	(d) other_candidates on services/billing/docs/guide/exports.md:15:23, services/billing/docs/guide/exports.md:16:35
+run	register-precision	requirements billing-guide-invoicing	US4	(d) other_candidates on services/billing/docs/guide/invoicing.md:13:24, services/billing/docs/guide/invoicing.md:14:28, services/billing/docs/guide/invoicing.md:20:58
+run	register-precision	requirements billing-guide-refunds	US4	(d) other_candidates on services/billing/docs/guide/refunds.md:13:27, services/billing/docs/guide/refunds.md:14:33, services/billing/docs/guide/refunds.md:15:24, services/billing/docs/guide/refunds.md:16:41
+run	resolution-paths	hook claude post-edit	US4	(d) other_candidates on services/billing/CLAUDE.md:19:13
+run	resolution-paths	hook codex post-edit	US4	(d) other_candidates on services/billing/CLAUDE.md:19:13
+run	resolution-paths	hook copilot post-edit (claude)	US4	(d) other_candidates on services/billing/CLAUDE.md:19:13
+run	resolution-paths	hook cursor post-edit (claude)	US4	(d) other_candidates on services/billing/CLAUDE.md:19:13
+run	resolution-paths	hook gemini post-edit	US4	(d) other_candidates on services/billing/CLAUDE.md:19:13
+run	resolution-paths	impact doc-billing-common	US4	(d) other_candidates on services/billing/docs/guide/invoicing.md:19:11
+run	resolution-paths	impact doc-billing-decisions	US4	(d) other_candidates on services/billing/CLAUDE.md:19:13, services/billing/docs/guide/invoicing.md:11:9, services/billing/docs/guide/invoicing.md:21:29, services/billing/docs/guide/invoicing.md:38:43, services/billing/docs/guide/invoicing.md:22:24
+run	resolution-paths	impact doc-services-shared	US4	(d) other_candidates on services/billing/docs/guide/invoicing.md:18:17
+run	resolution-paths	mentions --all	US4	(d) other_candidates on services/billing/CLAUDE.md:19:13, services/billing/docs/guide/invoicing.md:11:9, services/billing/docs/guide/invoicing.md:18:17, services/billing/docs/guide/invoicing.md:19:11, services/billing/docs/guide/invoicing.md:21:29, services/billing/docs/guide/invoicing.md:28:26, services/billing/docs/guide/invoicing.md:38:43, services/billing/docs/guide/invoicing.md:22:24
+run	resolution-paths	requirements agent-billing	US4	(d) other_candidates on services/billing/CLAUDE.md:19:13
+run	resolution-paths	requirements doc-billing-invoicing	US4	(d) other_candidates on services/billing/docs/guide/invoicing.md:11:9, services/billing/docs/guide/invoicing.md:18:17, services/billing/docs/guide/invoicing.md:19:11, services/billing/docs/guide/invoicing.md:21:29, services/billing/docs/guide/invoicing.md:38:43, services/billing/docs/guide/invoicing.md:22:24
+checked-in	US1
+checked-in	US2
+checked-in	US3
+checked-in	US4
+checked-in	US5
+checked-in	US6

@@ -5,7 +5,7 @@
 //! the field's value kind, enum or date), the same anchor or ID (including duplicates); and
 //! (c) an `id.format` or anchor change on an address that other documents reference is
 //! suggested as `plumb rename-id <old> <new>` instead of a hand edit, or not at all if rename-id
-//! cannot apply.
+//! cannot apply; (d) a rename-id command makes no reference it rewrites `ref.superseded`.
 //!
 //! Each hint names its [`Slot`] — what the suggested text would be written as — and
 //! [`Checker::finalize`] applies the rules that text would face there, returning what to
@@ -70,10 +70,17 @@ pub struct Checker<'a> {
     /// Every target some reference names (when it parses), and their IDs.
     referenced: BTreeSet<Address>,
     referenced_ids: BTreeSet<String>,
+    /// 012 FR-052: a target that would be `ref.superseded` is never suggested.
+    superseded: &'a crate::superseded::Superseded,
 }
 
 impl<'a> Checker<'a> {
-    pub fn new(docs: &'a [Document], schema: &'a Schema, graph: &'a Graph) -> Checker<'a> {
+    pub fn new(
+        docs: &'a [Document],
+        schema: &'a Schema,
+        graph: &'a Graph,
+        superseded: &'a crate::superseded::Superseded,
+    ) -> Checker<'a> {
         let mut anchors: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
         let mut types: BTreeMap<&str, &str> = BTreeMap::new();
         let mut referenced = BTreeSet::new();
@@ -100,6 +107,7 @@ impl<'a> Checker<'a> {
             types,
             referenced,
             referenced_ids,
+            superseded,
         }
     }
 
@@ -135,8 +143,11 @@ impl<'a> Checker<'a> {
                 ref_type,
             } => keep(
                 text.strip_prefix("plumb rename-id ")
-                    .and_then(|args| args.split(' ').nth(1))
-                    .is_some_and(|new| self.target_ok(*doc, source.as_ref(), ref_type, new)),
+                    .and_then(|args| args.split_once(' '))
+                    .is_some_and(|(old, new)| {
+                        self.target_ok(*doc, source.as_ref(), ref_type, new)
+                            && self.rename_supersedes_nothing(old, new)
+                    }),
             ),
             Slot::Anchor { doc, old } => {
                 let d = &self.docs[*doc];
@@ -237,11 +248,79 @@ impl<'a> Checker<'a> {
         if !resolves || self.graph.is_ambiguous(&target) {
             return false;
         }
+        // 012 FR-052: never a target the reference would be `ref.superseded` for.
+        if !self.superseded.is_empty()
+            && let Some(t) = self.graph.node(&target)
+            && !self
+                .superseded
+                .violation(
+                    self.graph,
+                    self.schema,
+                    ref_type,
+                    source.and_then(|a| self.graph.node(a)),
+                    t,
+                )
+                .is_empty()
+        {
+            return false;
+        }
         let (Some(d), Some(src)) = (doc, source) else {
             return true; // no source: neither self references nor constraints apply
         };
         let d = &self.docs[d];
         !is_self_reference(d, src, &target) && !self.forbidden(d, ref_type, &target)
+    }
+
+    /// 012 FR-052 for `plumb rename-id <old> <new>`: the command rewrites every reference to
+    /// `old` (for a document ID, also to its sections and entries), so none of them may become
+    /// `ref.superseded` (review 012-us6-2 L1). Free when nothing is superseded.
+    fn rename_supersedes_nothing(&self, old: &str, new: &str) -> bool {
+        if self.superseded.is_empty() {
+            return true;
+        }
+        let (Some(old), Some(new)) = (Address::parse(old), Address::parse(new)) else {
+            return false;
+        };
+        let renamed = |a: &Address| -> Option<Address> {
+            if !old.is_file() {
+                return (*a == old).then(|| new.clone());
+            }
+            if a.doc_id() != old.doc_id() {
+                return None;
+            }
+            match (a.anchor(), a.entry_key()) {
+                (Some(x), _) => Address::parse(&format!("{new}#{x}")),
+                (None, Some(k)) => Address::parse(&format!("{new}@{k}")),
+                (None, None) => Some(new.clone()),
+            }
+        };
+        let refs = self.docs.iter().flat_map(|d| {
+            d.references()
+                .map(|r| (Some(&r.source), &r.ref_type, &r.target))
+                .chain(
+                    d.unsourced_refs
+                        .iter()
+                        .map(|r| (None, &r.ref_type, &r.target)),
+                )
+        });
+        for (source, ref_type, target) in refs {
+            crate::work::step(1);
+            let Some(to) = Address::parse(target)
+                .and_then(|a| renamed(&a))
+                .and_then(|a| self.graph.node(&a))
+            else {
+                continue;
+            };
+            let from = source.and_then(|a| self.graph.node(a));
+            if !self
+                .superseded
+                .violation(self.graph, self.schema, ref_type, from, to)
+                .is_empty()
+            {
+                return false;
+            }
+        }
+        true
     }
 
     /// True if a `forbid` constraint matches a `ref_type` reference from `d` to `target`.

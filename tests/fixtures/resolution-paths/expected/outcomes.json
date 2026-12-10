@@ -444,7 +444,7 @@
       "line": 21,
       "target": "doc-policies",
       "scope": "block",
-      "reason": "covers-nothing",
+      "reason": "not-a-candidate",
       "row": "P17"
     },
     {
@@ -460,7 +460,7 @@
       "line": 19,
       "target": "doc-policies",
       "scope": "block",
-      "reason": "covers-nothing",
+      "reason": "not-a-candidate",
       "row": "U10"
     }
   ]

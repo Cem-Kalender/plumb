@@ -318,6 +318,7 @@ pub(crate) fn dispatch(
             heading,
             line,
             anchor,
+            dry_run,
         } => commands::anchor::run(
             cli,
             env,
@@ -326,6 +327,7 @@ pub(crate) fn dispatch(
                 heading,
                 line: *line,
                 anchor: anchor.as_deref(),
+                dry_run: *dry_run,
             },
             out,
         ),

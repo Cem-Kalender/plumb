@@ -27,6 +27,15 @@ step with its command. Finish what it lists before you start new work.
   `plumb-relate` skill (`plumb skill relate`) covers the other choices. Mentions never block,
   unless `plumb.toml` sets `unresolved_paths = "finding"`: then those paths are validation
   errors.
+- When you write a path, check the mention's `other_candidates`: other files the same path can
+  name. If one of them is meant, write the path from the root with `/` or from the file with
+  `./`, or put the printed mention marker in the same block (a marker may name any file whose
+  path ends with the written path). A `not-a-candidate` marker names no file its paths can name:
+  fix the marker or the path.
+- `ref.superseded`: a hard reference to an item another item replaces. Point the reference
+  to the replacement it names (`superseded_by` in `impact` and `requirements`), or remove it.
+- Never edit a generated file (`[corpus] generated`; the post-edit hook says so): a
+  regeneration overwrites the edit. Change the source it is generated from, then regenerate.
 - A new document: create it with `plumb new <type> --title "<title>"`, then link it to what it
   depends on.
 - Moving a file keeps its ID, so references still resolve; text elsewhere that writes its old

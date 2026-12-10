@@ -1,7 +1,7 @@
 --- a/plumb.toml
 +++ b/plumb.toml
 @@ -8,8 +8,6 @@
--draft = "Confirm the scope: exclude generated, vendored and throw-away files; keep the knowledge to keep consistent. Files whose frontmatter type differs from their group: docs/decisions/0003-report-cache.md."
+-draft = "Confirm the scope: exclude vendored and throw-away files; list files another tool generates in [corpus] generated (read, never written by plumb); keep the knowledge to keep consistent. Files whose frontmatter type differs from their group: docs/decisions/0003-report-cache.md."
  
  [doc_types.billing]
 -description = "Markdown files in `services/billing` and below (3 files)."

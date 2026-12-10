@@ -19,6 +19,7 @@ mod json_text;
 pub mod lockfile;
 pub mod managed_block;
 pub mod mcp_tools;
+pub mod mention_changes;
 pub mod mentions;
 pub mod model;
 pub mod notlinks;
@@ -38,6 +39,7 @@ pub mod skills;
 pub mod snapshot;
 pub mod stale;
 pub mod status;
+pub mod superseded;
 pub mod text_change;
 pub mod textdiff;
 pub mod validate;
@@ -129,6 +131,24 @@ pub struct Corpus {
     /// 006: why `plumb.notlinks` could not be read (set by an FR-025 reader).
     pub notlinks_unreadable: Option<String>,
     pub input_errors: Vec<InputError>,
+    /// 012 FR-040: `schema.corpus.generated` compiled once, at the first
+    /// [`Corpus::is_generated`] (the schema is set before files are read).
+    /// With the corpus domain (`[corpus]` include/exclude), so a path outside the corpus is
+    /// never generated.
+    generated: std::sync::OnceLock<(globset::GlobSet, Option<scope::CorpusPatterns>)>,
+}
+
+/// 012 FR-040: the `[corpus] generated` globs of `schema` compiled as one set (`[corpus]`
+/// syntax: `*` does not cross `/`). A glob the schema check rejects is left out (it would match
+/// nothing). For commands that read `plumb.toml` only (`plumb guide`, `plumb plugin`).
+pub fn generated_globs(schema: &Schema) -> globset::GlobSet {
+    let mut b = globset::GlobSetBuilder::new();
+    for g in &schema.corpus.generated {
+        if let Ok(glob) = globset::GlobBuilder::new(g).literal_separator(true).build() {
+            b.add(glob);
+        }
+    }
+    b.build().unwrap_or_else(|_| globset::GlobSet::empty())
 }
 
 impl Corpus {
@@ -146,7 +166,30 @@ impl Corpus {
             notlinks: None,
             notlinks_unreadable: None,
             input_errors: Vec::new(),
+            generated: std::sync::OnceLock::new(),
         }
+    }
+
+    /// 012 FR-040 (data-model.md `CorpusDef.generated`): whether `path` is a corpus file
+    /// matching a `[corpus] generated` glob (`[corpus]` syntax: `*` does not cross `/`, as
+    /// `scope::CompiledScope`). A corpus file is one read into this corpus or, for a file a
+    /// writer is about to create (`plumb new`), a path in the corpus domain (`[corpus]` include
+    /// and exclude, `scope::CorpusPatterns::contains`); any other path is never generated. The
+    /// globs are compiled once; a glob the schema check rejects never reaches here (an invalid
+    /// one would match nothing).
+    pub fn is_generated(&self, path: &model::RelPath) -> bool {
+        if self.schema.corpus.generated.is_empty() {
+            return false;
+        }
+        let (generated, domain) = self.generated.get_or_init(|| {
+            (
+                generated_globs(&self.schema),
+                scope::CorpusPatterns::compile(&self.schema.corpus).ok(),
+            )
+        });
+        generated.is_match(path.as_str())
+            && (self.files.contains_key(path)
+                || domain.as_ref().is_some_and(|d| d.contains(path.as_str())))
     }
 
     /// Add a file; its content is normalized (see [`normalize`]).
@@ -205,10 +248,12 @@ impl Corpus {
             (a.id.is_none(), a.id.as_ref(), &a.path).cmp(&(b.id.is_none(), b.id.as_ref(), &b.path))
         });
         let graph = graph::Graph::build(&documents, &self.schema);
+        let superseded = superseded::Superseded::build(&graph, &self.schema);
         Parsed {
             documents,
             graph,
             plumb_owned_files,
+            superseded,
         }
     }
 }
@@ -221,6 +266,8 @@ pub struct Parsed {
     /// 006 data-model.md `Parsed.plumb_owned_files` (FR-006): corpus files holding only plumb's
     /// managed block and whitespace, which are not documents.
     pub plumb_owned_files: usize,
+    /// 012 US6 (FR-051): the targets of resolved `replaces` references and their replacements.
+    pub superseded: superseded::Superseded,
 }
 
 /// Normalize file content: `\r\n` → `\n` and a leading UTF-8 byte order mark removed. All

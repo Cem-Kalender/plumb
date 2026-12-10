@@ -7,12 +7,15 @@ pub mod cycles;
 pub mod escalations;
 pub mod fields;
 pub mod finding;
+pub mod generated;
 pub mod markers;
+pub mod names;
 pub mod numbering;
 pub mod path_roots;
 pub mod paths;
 pub mod refs;
 pub mod suggest;
+pub mod superseded;
 pub mod terms;
 
 use std::collections::BTreeMap;
@@ -42,6 +45,8 @@ pub enum Hint {
     },
     /// A suggestion that is computed exactly (corrected format, rename command).
     Exact(String),
+    /// 012 FR-052: the first of these (in order) that is acceptable in the slot.
+    FirstOf(Vec<String>),
     /// The closest document ID for an unknown target, written as `<id>#<anchor>` when that is
     /// an acceptable target, otherwise as `<id>`.
     ClosestTarget {
@@ -146,6 +151,9 @@ pub fn validate_parsed(corpus: &Corpus, parsed: &Parsed) -> Validation {
     }
     fields::check(docs, schema, &mut pending);
     markers::check(docs, schema, &mut pending);
+    // 012 FR-043, FR-044.
+    generated::check_markers(corpus, docs, &mut pending);
+    generated::check_unknown(corpus, &mut pending);
     refs::check(
         docs,
         schema,
@@ -154,12 +162,15 @@ pub fn validate_parsed(corpus: &Corpus, parsed: &Parsed) -> Validation {
         &mut pending,
     );
     constraints::check(docs, schema, &parsed.graph, &mut pending);
+    // 012 FR-052.
+    superseded::check(parsed, schema, &mut pending);
     acks::check(corpus.acks.as_deref(), &mut pending);
     escalations::check(corpus.escalations.as_deref(), &mut pending);
     let cycles = parsed.graph.cycle_components(schema);
     cycles::check(docs, &cycles, &mut pending);
     terms::check(docs, &mut pending);
     terms::check_quiet(docs, schema, &mut pending);
+    names::check_quiet(corpus, parsed, &mut pending);
     // The strict checks of numberings and paths share one scan (Principle VI, FR-044).
     let strict = crate::mentions::strict_findings(corpus, parsed);
     numbering::check(corpus, parsed, &strict, &mut pending);
@@ -185,7 +196,7 @@ pub fn validate_parsed(corpus: &Corpus, parsed: &Parsed) -> Validation {
     // an index that yields only those within the hint distance, best first; each is checked
     // against the local rule for its slot (suggest.rs) and the first acceptable one is used.
     // Cost: O(log n) index lookups plus the near candidates per finding (research R14).
-    let checker = suggest::Checker::new(docs, schema, &parsed.graph);
+    let checker = suggest::Checker::new(docs, schema, &parsed.graph, &parsed.superseded);
     let mut ids: Option<hints::NearIndex> = None;
     let mut anchors: BTreeMap<String, hints::NearIndex> = BTreeMap::new();
     let mut findings: Vec<Finding> = pending
@@ -196,6 +207,7 @@ pub fn validate_parsed(corpus: &Corpus, parsed: &Parsed) -> Validation {
             f.suggestion = match &p.hint {
                 Hint::None => None,
                 Hint::Exact(s) => fin(s),
+                Hint::FirstOf(c) => c.iter().find_map(|s| fin(s)),
                 Hint::Closest { value, candidates } => {
                     hints::NearIndex::new(candidates.iter().cloned())
                         .near(value)

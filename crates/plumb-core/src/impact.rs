@@ -53,6 +53,10 @@ pub struct ImpactEntry {
     pub class: &'static str,
     /// The references through which the entry was reached, sorted by (path, line).
     pub via: Vec<Location>,
+    /// 012 FR-053 (additive): the replacements of this item when it is superseded (a
+    /// `replaces = true` reference to it or to a node containing it), sorted; omitted when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub superseded_by: Vec<Address>,
 }
 
 /// Why a target was refused: unknown, ambiguous, deleted, malformed, or a file without a usable
@@ -119,6 +123,29 @@ pub struct ImpactResult {
     /// malformed line sets `complete: false`; the exit code is unchanged.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub notlinks_problems: Vec<crate::notlinks::NotlinksProblem>,
+    /// 012 FR-053 (additive): the replacements of the queried target (a plain `impact`) or of the
+    /// file (`--changed`) when it is superseded, sorted; omitted when empty or refused.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub superseded_by: Vec<Address>,
+}
+
+/// 012 FR-053: `superseded_by` of the result (the target node `target`, when resolved) and of
+/// every listed entry. Run after the result is final; changes nothing without superseded nodes.
+fn fill_superseded(parsed: &Parsed, target: Option<NodeIndex>, r: &mut ImpactResult) {
+    let sup = &parsed.superseded;
+    if sup.is_empty() {
+        return;
+    }
+    let g = &parsed.graph;
+    r.superseded_by = target.map_or_else(Vec::new, |n| sup.of_node(g, n));
+    for e in r
+        .direct
+        .iter_mut()
+        .chain(r.transitive.iter_mut())
+        .chain(r.soft.iter_mut())
+    {
+        e.superseded_by = sup.of(g, &e.address);
+    }
 }
 
 /// FR-011: the unlinked mentions of `r`'s changed items and listed dependents (advisory; run
@@ -247,17 +274,22 @@ pub fn impact(corpus: &Corpus, req: &ImpactRequest<'_>) -> Impact {
         mentions: Vec::new(),
         covers: "declared",
         notlinks_problems: Vec::new(),
+        superseded_by: Vec::new(),
     };
     match resolve(corpus, &parsed, req.target) {
         Err(e) => result.refused = Some(e),
-        Ok(seeds) => compute(
-            &parsed.graph,
-            &validation.result.cycles,
-            &seeds,
-            req.soft,
-            &RefFilter::hard(&corpus.schema),
-            &mut result,
-        ),
+        Ok(seeds) => {
+            compute(
+                &parsed.graph,
+                &validation.result.cycles,
+                &seeds,
+                req.soft,
+                &RefFilter::hard(&corpus.schema),
+                &mut result,
+            );
+            // The first seed is the target itself (`resolve`).
+            fill_superseded(&parsed, seeds.first().copied(), &mut result);
+        }
     }
     // 003: advisory, after the result is final (Principle V).
     result.mentions = mentions_of(corpus, &parsed, &result);
@@ -345,6 +377,7 @@ pub fn impact_changed_parsed(
         mentions: Vec::new(),
         covers: "declared",
         notlinks_problems: Vec::new(),
+        superseded_by: Vec::new(),
     };
     let mut file_findings = Vec::new();
     let part = Address::parse(req.target).filter(|a| !a.is_file());
@@ -369,6 +402,7 @@ pub fn impact_changed_parsed(
     match resolved {
         Err(e) => result.refused = Some(e),
         Ok(seeds) => {
+            let file_node = seeds.first().copied();
             if let Some(file) = seeds.first().map(|n| parsed.graph.address(*n))
                 && let Some(doc) = parsed
                     .documents
@@ -405,6 +439,7 @@ pub fn impact_changed_parsed(
                     &mut result,
                 );
             }
+            fill_superseded(parsed, file_node, &mut result);
         }
     }
     let requirements = crate::requirements::of_changed(corpus, parsed, &result.changed);
@@ -681,6 +716,7 @@ fn compute(
                 distance: d,
                 class: "hard",
                 via: shortest_via(g, filter, &dist, n, &mut vias).to_vec(),
+                superseded_by: Vec::new(),
             });
         }
     }
@@ -717,6 +753,7 @@ fn compute(
                     distance: 1,
                     class: "soft",
                     via,
+                    superseded_by: Vec::new(),
                 }
             })
             .collect();
@@ -876,6 +913,7 @@ mod tests {
                 mentions: vec![],
                 covers: "declared",
                 notlinks_problems: vec![],
+                superseded_by: vec![],
             };
             crate::work::take();
             let filter = RefFilter::hard(&c.schema);

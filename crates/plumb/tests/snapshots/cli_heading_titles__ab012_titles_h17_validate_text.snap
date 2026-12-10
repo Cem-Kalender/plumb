@@ -1,0 +1,7 @@
+---
+source: crates/plumb/tests/cli_heading_titles.rs
+expression: o.stdout
+---
+plumb.toml:124: quiet-name.unknown: quiet name `Layuot` is carried by no item [Layuot] — fix: name a value a `[mentions] names` source carries, or remove the entry (did you mean `Layout`?)
+plumb.toml:124: quiet-name.unknown: quiet name `Nope` is carried by no item [Nope] — fix: name a value a `[mentions] names` source carries, or remove the entry
+plumb validate: 2 findings in 9 files

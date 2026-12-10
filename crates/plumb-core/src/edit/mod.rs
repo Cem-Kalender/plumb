@@ -219,6 +219,63 @@ impl Refusal {
     }
 }
 
+/// 012 FR-042 (contracts/cli.md "Refusal `generated.file`"): the message of every refusal of a
+/// write into the generated file `path`.
+pub fn generated_message(path: &RelPath) -> String {
+    format!(
+        "{path} is a generated file ([corpus] generated): plumb never writes into it, and a regeneration would drop the change"
+    )
+}
+
+/// 012 FR-042: the fix of a refused `link` (and `mentions --apply` line) into a generated file.
+pub(crate) const GENERATED_LINK_FIX: &str = "declare the reference in the source the file is generated from, or record the mention as not a link (plumb notlink)";
+
+/// 012 FR-042: `generated.file` for a write into the generated file `path` (a file-level
+/// refusal: `line` is `null`), with `fix`.
+pub fn generated_file(path: &RelPath, fix: &str) -> Refusal {
+    Refusal {
+        path: Some(path.clone()),
+        ..Refusal::arg(
+            RuleCode::GeneratedFile,
+            path.as_str(),
+            generated_message(path),
+            fix,
+        )
+    }
+}
+
+/// 012 FR-042 (research R8): the one guard over an edit plan's files: `generated.file` when any
+/// file the plan writes is a generated file (the first by path); with `list`, `related` names every such
+/// file at the line of its first edit (`rename-id`).
+pub(crate) fn generated_refusal(
+    corpus: &Corpus,
+    files: &[FileEdit],
+    fix: &str,
+    list: bool,
+) -> Option<Refusal> {
+    let files: Vec<&FileEdit> = files
+        .iter()
+        .filter(|f| corpus.is_generated(&f.path))
+        .collect();
+    let first = files.first()?;
+    let mut r = generated_file(&first.path, fix);
+    if list {
+        r.related = files
+            .iter()
+            .map(|f| Location {
+                path: f.path.clone(),
+                line: f.edits.first().map_or(1, |e| {
+                    1 + f.before[..e.start.min(f.before.len())]
+                        .bytes()
+                        .filter(|b| *b == b'\n')
+                        .count() as u32
+                }),
+            })
+            .collect();
+    }
+    Some(r)
+}
+
 impl From<&Finding> for Refusal {
     fn from(f: &Finding) -> Refusal {
         Refusal {

@@ -101,9 +101,12 @@ fn corpora(dir: &Path, out: &mut Vec<String>) {
     entries.sort();
     for p in entries {
         let rel = p.strip_prefix(fixtures()).unwrap();
-        // 011: `followups-*` fixtures are pinned by their own tests (and guard_011); never in
+        // 011: `followups-*` fixtures are pinned by their own tests (and guard_011), 012: `ab012-*`
+        // by theirs (and guard_012); never in
         // this golden, also on a re-bless.
-        if rel.to_string_lossy().starts_with("followups-") {
+        if rel.to_string_lossy().starts_with("followups-")
+            || rel.to_string_lossy().starts_with("ab012-")
+        {
             continue;
         }
         if p.join("plumb.toml").is_file() {
@@ -177,8 +180,8 @@ fn foundational_refactors_change_no_output() {
     assert!(want.len() >= 90, "{} corpora", want.len());
     let mut changed = Vec::new();
     for (rel, expected) in &want {
-        // 011: `followups-*` is never compared here (see `corpora`).
-        if rel.starts_with("followups-") {
+        // 011: `followups-*` and 012: `ab012-*` are never compared here (see `corpora`).
+        if rel.starts_with("followups-") || rel.starts_with("ab012-") {
             continue;
         }
         assert!(fixtures().join(rel).join("plumb.toml").is_file(), "{rel}");

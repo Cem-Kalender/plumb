@@ -737,7 +737,7 @@ fn tool(name: &'static str, schema: Option<&Schema>) -> ToolDef {
         ),
         // 010 US1 (FR-007): the CLI's `plumb anchor`.
         "anchor" => (
-            "Gives a section an address: the heading with this text in the scope gets an anchor marker, its name derived from the heading text (or `anchor`). Call before linking to or from a section that has no anchor, instead of writing the marker by hand. An existing anchor is reported, never changed; when several headings in the scope have the text, the call is refused with one command per heading (`line`).",
+            "Gives a section an address: the heading with this text in the scope gets an anchor marker, its name derived from the heading text (or `anchor`). Call before linking to or from a section that has no anchor, instead of writing the marker by hand. An existing anchor is reported, never changed; when several headings in the scope have the text, the call is refused with one command per heading (`line`). The result's `mention_changes` lists every mention the anchor adds, removes or changes; not-a-link decisions are kept.",
             object(
                 vec![
                     (
@@ -762,6 +762,12 @@ fn tool(name: &'static str, schema: Option<&Schema>) -> ToolDef {
                         "anchor",
                         string(
                             "The anchor to use as given (needed when the heading has a letter or digit outside ASCII, or none at all).",
+                        ),
+                    ),
+                    (
+                        "dry_run",
+                        boolean(
+                            "Plan, validate and report the mention changes, but write nothing.",
                         ),
                     ),
                 ],

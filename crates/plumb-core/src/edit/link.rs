@@ -253,6 +253,11 @@ pub fn link(corpus: &Corpus, source: &str, ref_type: &str, target: &str) -> Edit
         files: vec![file],
         ..EditPlan::default()
     };
+    // 012 FR-042: never into a generated file.
+    if let Some(r) = super::generated_refusal(corpus, &plan.files, super::GENERATED_LINK_FIX, false)
+    {
+        return Edit::refused(r);
+    }
     let before = validate_parsed(corpus, &parsed).result.findings;
     let applied = plan.apply(corpus);
     let applied_parsed = applied.parse();

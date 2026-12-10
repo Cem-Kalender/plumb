@@ -74,6 +74,20 @@ fn write_guide(target: &Path, text: &str, named_by_user: bool) -> Result<(), Str
     }
 }
 
+/// 012 FR-042: the `generated.file` refusal when the guide's target `resolved` (symbolic links
+/// resolved) is a corpus file matching `[corpus] generated`; `path` is it relative to the corpus
+/// root.
+fn generate_target_refusal(
+    schema: &plumb_core::schema::Schema,
+    resolved: Option<&Path>,
+    canonical_root: &Path,
+    path: &str,
+    named_by_user: bool,
+) -> Option<plumb_core::edit::Refusal> {
+    resolved?.strip_prefix(canonical_root).ok()?;
+    plumb_core::guide::generated_target(schema, path, named_by_user)
+}
+
 /// The command that regenerates the guide, as typed (for the out-of-date message).
 fn regenerate_command(cli: &Cli, out_arg: Option<&Path>) -> String {
     let word = |p: &Path| shell_word(&p.to_string_lossy());
@@ -133,7 +147,22 @@ pub fn run(
     };
     let mut errors = Vec::new();
     let mut status = None;
-    if let Some(why) = link_in_default {
+    // 012 FR-042: never write the guide into a generated corpus file (`--check` writes nothing
+    // and is unchanged). The schema's globs only; no corpus read.
+    let refused = (!check_only && link_in_default.is_none())
+        .then(|| {
+            generate_target_refusal(
+                &schema,
+                resolved.as_deref(),
+                &canonical_root,
+                &path,
+                out_arg.is_some(),
+            )
+        })
+        .flatten();
+    if refused.is_some() {
+        // Nothing is written.
+    } else if let Some(why) = link_in_default {
         errors.push(input_error(
             DEFAULT_PATH,
             format!("the default guide path is not written: {why}; pass --out to choose the file"),
@@ -151,13 +180,17 @@ pub fn run(
 
     let code = Exit::most_severe([
         Exit::when(!errors.is_empty(), Exit::Input),
-        Exit::when(status == Some(CheckStatus::Mismatch), Exit::Negative),
+        Exit::when(
+            status == Some(CheckStatus::Mismatch) || refused.is_some(),
+            Exit::Negative,
+        ),
     ]);
     match cli.format {
         Format::Json => {
             let result = GuideResult {
                 path: path.clone(),
                 check: status,
+                refused,
             };
             let complete = errors.is_empty();
             let _ = write!(
@@ -167,7 +200,9 @@ pub fn run(
             );
         }
         Format::Text => {
-            if errors.is_empty() {
+            if let Some(r) = &refused {
+                let _ = writeln!(out, "plumb guide: refused: {}", render::refusal_line(r));
+            } else if errors.is_empty() {
                 let line = match status {
                     None => format!("wrote {path}"),
                     Some(CheckStatus::Match) => format!("{path} is up to date"),

@@ -171,6 +171,13 @@ pub struct MentionsConfig {
     /// 011 `MentionsConfig.quiet_terms_line` (research R5): the line of the `quiet_terms` key in
     /// plumb.toml, from the spanned parse; set (non-zero) only when `quiet_terms` is non-empty.
     pub quiet_terms_line: u32,
+    /// 012 data-model.md `MentionsConfig.quiet_names` (FR-012): carried name values whose
+    /// mentions are not reported, as written, in file order; empty by default. Needs a `names`
+    /// entry (a field or `{ headings = true }`).
+    pub quiet_names: Vec<String>,
+    /// 012 `MentionsConfig.quiet_names_line`: the line of the `quiet_names` key in plumb.toml,
+    /// from the spanned parse; set (non-zero) only when `quiet_names` is non-empty.
+    pub quiet_names_line: u32,
 }
 
 /// 008 US4 data-model.md `NameSource::Headings`: where heading titles are matched and how case
@@ -387,6 +394,12 @@ pub enum UndefinedRule {
 pub struct CorpusDef {
     pub include: Vec<String>,
     pub exclude: Vec<String>,
+    /// 012 data-model.md `CorpusDef.generated` (FR-040): globs of generated files (read, never
+    /// written by plumb), as written, in file order; empty by default.
+    pub generated: Vec<String>,
+    /// 012 `CorpusDef.generated_line`: the line of the `generated` key in plumb.toml, from the
+    /// spanned parse; set (non-zero) only when `generated` is non-empty.
+    pub generated_line: u32,
 }
 
 /// data-model.md `IdFormat`: ID = `<id_prefix>-<slug>`, slug at most `slug_max_len` bytes.
@@ -447,6 +460,9 @@ pub struct RefType {
     pub class: RefClass,
     /// Default `false`: cycles through this type are errors (FR-018a).
     pub allow_cycles: bool,
+    /// 012 data-model.md `RefType.replaces` (FR-050): a resolved reference of this type states
+    /// that its source replaces its target. Default `false`.
+    pub replaces: bool,
 }
 
 /// data-model.md `RefType.class`.

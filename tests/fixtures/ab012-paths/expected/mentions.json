@@ -1,0 +1,120 @@
+{
+  "scope": {
+    "targets": [],
+    "touched": false,
+    "all": false
+  },
+  "entries": [
+    {
+      "path": "svc/guide.md",
+      "line": 8,
+      "column": 14,
+      "source": "svc-guide",
+      "target": "agent-svc",
+      "kind": "path",
+      "text": "CLAUDE.md",
+      "status": "unlinked",
+      "ref_type": "see-also",
+      "link_command": "plumb link svc-guide see-also agent-svc",
+      "marker": "<!-- plumb:mention agent-svc -->",
+      "notlink_command": "plumb notlink svc-guide agent-svc --text CLAUDE.md --reason '<why it is not a link>'",
+      "other_candidates": [
+        {
+          "path": "CLAUDE.md",
+          "address": "agent-root"
+        }
+      ]
+    },
+    {
+      "path": "svc/guide.md",
+      "line": 10,
+      "column": 30,
+      "source": "svc-guide",
+      "target": "agent-root",
+      "kind": "path",
+      "text": "/CLAUDE.md",
+      "status": "unlinked",
+      "ref_type": "see-also",
+      "link_command": "plumb link svc-guide see-also agent-root",
+      "marker": "<!-- plumb:mention agent-root -->",
+      "notlink_command": "plumb notlink svc-guide agent-root --text /CLAUDE.md --reason '<why it is not a link>'"
+    },
+    {
+      "path": "svc/guide.md",
+      "line": 12,
+      "column": 27,
+      "source": "svc-guide",
+      "target": "agent-svc",
+      "kind": "path",
+      "text": "./CLAUDE.md",
+      "status": "unlinked",
+      "ref_type": "see-also",
+      "link_command": "plumb link svc-guide see-also agent-svc",
+      "marker": "<!-- plumb:mention agent-svc -->",
+      "notlink_command": "plumb notlink svc-guide agent-svc --text ./CLAUDE.md --reason '<why it is not a link>'"
+    },
+    {
+      "path": "svc/guide.md",
+      "line": 14,
+      "column": 17,
+      "source": "svc-guide",
+      "target": "agent-svc",
+      "kind": "path",
+      "text": "CLAUDE.md",
+      "status": "unlinked",
+      "ref_type": "see-also",
+      "link_command": "plumb link svc-guide see-also agent-svc",
+      "marker": "<!-- plumb:mention agent-svc -->",
+      "notlink_command": "plumb notlink svc-guide agent-svc --text CLAUDE.md --reason '<why it is not a link>'",
+      "other_candidates": [
+        {
+          "path": "CLAUDE.md",
+          "address": "agent-root"
+        }
+      ]
+    }
+  ],
+  "unused_markers": [],
+  "ambiguous_names": [],
+  "counts": {
+    "unlinked": 4,
+    "linked": 0,
+    "marked": 2,
+    "dismissed": 0,
+    "undefined": 0,
+    "undefined_dismissed": 0,
+    "ambiguous_paths": 1
+  },
+  "config": {
+    "addresses": "see-also",
+    "terms": null,
+    "names": []
+  },
+  "graph_findings": 1,
+  "refused": null,
+  "unused_notlinks": [],
+  "notlinks_problems": [],
+  "undefined": [],
+  "ambiguous_keys": [],
+  "ambiguous_paths": [
+    {
+      "path": "svc/CLAUDE.md",
+      "line": 8,
+      "column": 28,
+      "source": "agent-svc",
+      "text": "CLAUDE.md",
+      "candidates": [
+        {
+          "path": "CLAUDE.md",
+          "address": "agent-root",
+          "link_command": "plumb link agent-svc see-also agent-root"
+        },
+        {
+          "path": "svc/CLAUDE.md",
+          "address": "agent-svc",
+          "link_command": null
+        }
+      ]
+    }
+  ]
+}

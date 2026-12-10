@@ -137,7 +137,64 @@ fn example_schema_matches_contract() {
 /// Fixture schemas (relative to `tests/fixtures`) that deliberately do not extend the example
 /// schema, with the reason. Each must exist and must really deviate (checked below), so this
 /// list cannot hide drift or go stale.
-const DELIBERATE_DEVIATIONS: [(&str, &str); 13] = [
+const DELIBERATE_DEVIATIONS: [(&str, &str); 27] = [
+    (
+        "ab012-superseded-errors/chain/plumb.toml",
+        "the ab012-superseded schema for row S10 on disk (012 review 012-us6-1)",
+    ),
+    (
+        "ab012-superseded-errors/mutual/plumb.toml",
+        "the ab012-superseded schema for row S16 on disk (012 review 012-us6-1)",
+    ),
+    (
+        "ab012-superseded-errors/hints/plumb.toml",
+        "the ab012-superseded schema for row S20 (012 review 012-us6-1)",
+    ),
+    (
+        "ab012-superseded/plumb.toml",
+        "a small schema (register, note; requires, see-also, supersedes with `replaces = true`; numbering `dec` with entries) whose files plant the hand-written rows S1-S19 (012 T042)",
+    ),
+    (
+        "ab012-superseded-errors/not-a-bool/plumb.toml",
+        "the ab012-superseded schema with `replaces = \"yes\"` for row S12 (012 T042)",
+    ),
+    (
+        "ab012-superseded-errors/unknown-target/plumb.toml",
+        "the ab012-superseded schema for row S15 (012 T042)",
+    ),
+    (
+        "ab012-generated/plumb.toml",
+        "a small schema (api, note, see-also) with `[corpus] generated = [\"api/**\"]` whose files plant the hand-written rows G1-G20 (012 T036)",
+    ),
+    (
+        "ab012-generated-errors/markers/plumb.toml",
+        "the ab012-generated schema varied for row G9/G10 (012 T036)",
+    ),
+    (
+        "ab012-generated-errors/unknown-glob/plumb.toml",
+        "the ab012-generated schema varied for row G11 (012 T036)",
+    ),
+    (
+        "ab012-generated-errors/not-a-list/plumb.toml",
+        "the ab012-generated schema varied for row G12 (012 T036)",
+    ),
+    (
+        "ab012-generated-errors/empty-entry/plumb.toml",
+        "the ab012-generated schema varied for row G12 (012 T036)",
+    ),
+    (
+        "ab012-generated-errors/bad-glob/plumb.toml",
+        "the ab012-generated schema varied for row G12 (012 T036)",
+    ),
+    (
+        "ab012-generated-errors/duplicate/plumb.toml",
+        "the ab012-generated schema varied for row G12 (012 T036)",
+    ),
+    (
+        "ab012-paths/plumb.toml",
+        "the example schema whose `[corpus] exclude` names `ROWS.md` instead of `README.md`: the \
+         fixture's `README.md` is the corpus file of `doc-root` (012 US4, rows PA10-PA12)",
+    ),
     (
         "view-nist/plumb.toml",
         "a copy of nist-slice's schema plus `[view]` (004 T009)",

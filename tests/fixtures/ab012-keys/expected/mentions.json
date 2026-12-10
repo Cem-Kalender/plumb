@@ -1,0 +1,134 @@
+{
+  "scope": {
+    "targets": [],
+    "touched": false,
+    "all": false
+  },
+  "entries": [
+    {
+      "path": "notes/opts.md",
+      "line": 9,
+      "column": 3,
+      "source": "note-opts",
+      "target": "reg-dec",
+      "kind": "key",
+      "text": "B1",
+      "status": "unlinked",
+      "ref_type": "see-also",
+      "link_command": "plumb link note-opts see-also reg-dec",
+      "marker": "<!-- plumb:mention reg-dec -->",
+      "notlink_command": "plumb notlink note-opts reg-dec --text B1 --reason '<why it is not a link>'"
+    },
+    {
+      "path": "notes/other.md",
+      "line": 8,
+      "column": 10,
+      "source": "note-other",
+      "target": "reg-dec",
+      "kind": "key",
+      "text": "B1",
+      "status": "unlinked",
+      "ref_type": "see-also",
+      "link_command": "plumb link note-other see-also reg-dec",
+      "marker": "<!-- plumb:mention reg-dec -->",
+      "notlink_command": "plumb notlink note-other reg-dec --text B1 --reason '<why it is not a link>'"
+    },
+    {
+      "path": "notes/plan.md",
+      "line": 13,
+      "column": 20,
+      "source": "note-plan",
+      "target": "reg-dec",
+      "kind": "key",
+      "text": "B2",
+      "status": "unlinked",
+      "ref_type": "see-also",
+      "link_command": "plumb link note-plan see-also reg-dec",
+      "marker": "<!-- plumb:mention reg-dec -->",
+      "notlink_command": "plumb notlink note-plan reg-dec --text B2 --reason '<why it is not a link>'"
+    }
+  ],
+  "unused_markers": [],
+  "ambiguous_names": [],
+  "counts": {
+    "unlinked": 3,
+    "linked": 0,
+    "marked": 0,
+    "dismissed": 0,
+    "undefined": 0,
+    "undefined_dismissed": 0
+  },
+  "config": {
+    "addresses": "see-also",
+    "terms": null,
+    "names": []
+  },
+  "graph_findings": 0,
+  "refused": null,
+  "unused_notlinks": [],
+  "notlinks_problems": [],
+  "undefined": [],
+  "ambiguous_keys": [],
+  "local_keys": [
+    {
+      "path": "notes/log.md",
+      "document": "note-log",
+      "key": "B2",
+      "line": 8,
+      "numberings": [
+        "dec"
+      ],
+      "occurrences": 2
+    },
+    {
+      "path": "notes/options.md",
+      "document": "note-options",
+      "key": "B3",
+      "line": 10,
+      "numberings": [
+        "dec"
+      ],
+      "occurrences": 1
+    },
+    {
+      "path": "notes/options.md",
+      "document": "note-options",
+      "key": "B1",
+      "line": 12,
+      "numberings": [
+        "dec"
+      ],
+      "occurrences": 1
+    },
+    {
+      "path": "notes/plan.md",
+      "document": "note-plan",
+      "key": "B1",
+      "line": 8,
+      "numberings": [
+        "dec"
+      ],
+      "occurrences": 2
+    },
+    {
+      "path": "notes/trace.md",
+      "document": "note-trace",
+      "key": "B1",
+      "line": 10,
+      "numberings": [
+        "dec"
+      ],
+      "occurrences": 1
+    },
+    {
+      "path": "notes/trace.md",
+      "document": "note-trace",
+      "key": "B2",
+      "line": 11,
+      "numberings": [
+        "dec"
+      ],
+      "occurrences": 1
+    }
+  ]
+}

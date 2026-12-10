@@ -86,6 +86,13 @@ pub struct ParsedMarkdown {
     /// row (not a heading), in source order. Document assembly makes the ones inside an entry
     /// references of that entry and reports the others as `marker.misplaced`.
     pub inline_refs: Vec<InlineRef>,
+    /// 012 FR-043: every plumb marker as parsing reads it (anchor, reference and mention markers,
+    /// well-formed, misplaced or malformed; not those inside plumb's managed block), as (line,
+    /// the comment as written), in source order.
+    pub plumb_markers: Vec<(u32, String)>,
+    /// Whether [`ParsedMarkdown::plumb_markers`] is collected: only when the schema declares
+    /// `[corpus] generated` (its only reader, `validate/generated.rs`); otherwise it stays empty.
+    pub collect_plumb_markers: bool,
 }
 
 /// 006 US6: an inline reference marker outside a heading (see [`ParsedMarkdown::inline_refs`]).
@@ -953,6 +960,16 @@ fn join_pieces(pieces: &[HtmlPiece]) -> (String, impl Fn(usize) -> usize + '_) {
 }
 
 pub fn parse_markdown(src: &str, lines: &LineIndex) -> ParsedMarkdown {
+    parse_markdown_with(src, lines, true)
+}
+
+/// [`parse_markdown`]; `collect_plumb_markers` false leaves `plumb_markers` empty (no
+/// `[corpus] generated`: nothing reads them).
+pub fn parse_markdown_with(
+    src: &str,
+    lines: &LineIndex,
+    collect_plumb_markers: bool,
+) -> ParsedMarkdown {
     let mut out = ParsedMarkdown {
         frontmatter: None,
         headings: Vec::new(),
@@ -964,6 +981,8 @@ pub fn parse_markdown(src: &str, lines: &LineIndex) -> ParsedMarkdown {
         link_dests: Vec::new(),
         managed: None,
         inline_refs: Vec::new(),
+        plumb_markers: Vec::new(),
+        collect_plumb_markers,
     };
     match managed_block(src) {
         Ok(m) => out.managed = m,
@@ -998,6 +1017,8 @@ pub fn parse_markdown(src: &str, lines: &LineIndex) -> ParsedMarkdown {
     // Headings inside containers are not sections (contracts/markers.md, FR-007c).
     let mut containers: usize = 0;
     let mut first = true;
+    // 012 FR-032: where the current table row's last emitted cell ends.
+    let mut cell_end: usize = 0;
 
     for (event, range) in Parser::new_ext(src, options()).into_offset_iter() {
         let is_first = std::mem::replace(&mut first, false);
@@ -1057,6 +1078,22 @@ pub fn parse_markdown(src: &str, lines: &LineIndex) -> ParsedMarkdown {
                 _ => {}
             }
             continue;
+        }
+        match &event {
+            Event::Start(Tag::TableHead | Tag::TableRow) => cell_end = range.start,
+            Event::End(TagEnd::TableCell) => cell_end = range.end,
+            // 012 FR-032 (research R7): a plumb comment after the row's last emitted cell (the
+            // excess cells pulldown-cmark drops, or text after the closing `|`) is read as if
+            // written at the end of that cell: a mention marker of the row's block, a reference
+            // marker an inline reference (an entry's, else `marker.misplaced`).
+            Event::End(TagEnd::TableHead | TagEnd::TableRow) => {
+                for (html, at) in excess_comments(src, cell_end.max(range.start)..range.end) {
+                    let r = at..at + html.len();
+                    collector.event(&Event::InlineHtml(html.as_str().into()), &r, src, lines);
+                    inline_html(&html, at, lines, &mut out, true);
+                }
+            }
+            _ => {}
         }
         collector.event(&event, &range, src, lines);
         if let Some((h, _)) = in_heading.as_mut() {
@@ -1126,6 +1163,33 @@ pub fn parse_markdown(src: &str, lines: &LineIndex) -> ParsedMarkdown {
     out
 }
 
+/// 012 FR-032 (research R7): the plumb comments in `range`, the source after a table row's last
+/// emitted cell, as (comment HTML, source offset): the slice read as inline Markdown, so a
+/// comment inside a code span there stays content. Other HTML is ignored, as in a cell.
+fn excess_comments(src: &str, range: Range<usize>) -> Vec<(String, usize)> {
+    let Some(text) = src.get(range.clone()) else {
+        return Vec::new();
+    };
+    if !text.contains("<!--") {
+        return Vec::new();
+    }
+    // Leading spaces would read the slice as an indented code block.
+    let lead = text.len() - text.trim_start().len();
+    let start = range.start + lead;
+    Parser::new_ext(&text[lead..], options())
+        .into_offset_iter()
+        .filter_map(|(e, r)| match e {
+            Event::InlineHtml(h) | Event::Html(h) => Some((h.into_string(), start + r.start)),
+            _ => None,
+        })
+        .filter(|(h, _)| {
+            plumb_comments(h)
+                .iter()
+                .any(|c| !matches!(c.class, LineClass::NotPlumb))
+        })
+        .collect()
+}
+
 /// Plumb comments inside a paragraph or heading text (inline HTML): never markers, except a
 /// mention marker (003), which the text collector records, and (006 US6, `entry_place`: not in
 /// a heading) a reference marker, kept as an [`InlineRef`] for document assembly. `start` is
@@ -1140,6 +1204,9 @@ fn inline_html(
     for c in plumb_comments(html) {
         let line = lines.line(start + c.range.start);
         let raw = &html[c.range.clone()];
+        if out.collect_plumb_markers && !matches!(c.class, LineClass::NotPlumb) {
+            out.plumb_markers.push((line, raw.to_string()));
+        }
         match c.class {
             // 003: an inline mention marker is valid (recorded with its text block).
             LineClass::Marker(MarkerKind::Mention(_)) => {}
@@ -1207,6 +1274,9 @@ fn html_block_markers(
     for c in found {
         let line = line_of(c.range.start);
         let raw = &text[c.range.clone()];
+        if out.collect_plumb_markers && !matches!(c.class, LineClass::NotPlumb) {
+            out.plumb_markers.push((line, raw.to_string()));
+        }
         match c.class {
             LineClass::NotPlumb => {}
             LineClass::Malformed(reason) => {
@@ -1643,5 +1713,66 @@ mod tests {
     fn no_frontmatter_when_not_first() {
         let p = parse("# T\n\n---\nid: a\n---\n");
         assert!(p.frontmatter.is_none());
+    }
+
+    /// 012 research R7 (T030): the source ranges pulldown-cmark reports for a table row with
+    /// text after its last cell. The row's range runs to the end of its line (the comment after
+    /// the closing `|` included), the last emitted cell ends before that `|`, and cells beyond
+    /// the header's count are not emitted: what follows the last emitted cell is the excess.
+    #[test]
+    fn table_row_ranges_with_text_after_the_last_cell() {
+        let src = "| a | b |\n|---|---|\n| x | y | <!-- plumb:see-also n -->\n| p | q | z | w\n";
+        let mut rows: Vec<Range<usize>> = Vec::new();
+        let mut cells: Vec<Vec<Range<usize>>> = Vec::new();
+        for (e, r) in Parser::new_ext(src, options()).into_offset_iter() {
+            match e {
+                Event::Start(Tag::TableHead | Tag::TableRow) => cells.push(Vec::new()),
+                Event::End(TagEnd::TableHead | TagEnd::TableRow) => rows.push(r),
+                Event::End(TagEnd::TableCell) => cells.last_mut().unwrap().push(r),
+                _ => {}
+            }
+        }
+        assert_eq!(rows.len(), 3);
+        // The second row: `| x | y | <!-- … -->`, its line break included.
+        assert_eq!(
+            &src[rows[1].clone()],
+            "| x | y | <!-- plumb:see-also n -->\n"
+        );
+        let last = cells[1].last().unwrap();
+        assert_eq!(cells[1].len(), 2);
+        assert_eq!(&src[last.end..rows[1].end], "| <!-- plumb:see-also n -->\n");
+        // The third row: two cells beyond the header's count are not emitted.
+        assert_eq!(cells[2].len(), 2);
+        let last = cells[2].last().unwrap();
+        assert_eq!(&src[last.end..rows[2].end], "| z | w\n");
+    }
+
+    /// 012 FR-032: a plumb comment after a table row's last cell belongs to the row as if
+    /// written at the end of its last cell: a mention marker is an inline marker of the row's
+    /// block, a reference marker an inline reference at its offset (an entry's reference or
+    /// `marker.misplaced` in document assembly); a comment in a code span there is content.
+    #[test]
+    fn plumb_comments_after_a_table_row() {
+        let src = "| a | b |\n|---|---|\n| x | y | <!-- plumb:mention n -->\n| p | q | <!-- plumb:see-also m -->\n| r | s | `<!-- plumb:mention k -->`\n";
+        let p = parse(src);
+        let rows: Vec<&TextBlock> = p
+            .text_blocks
+            .iter()
+            .filter(|b| b.form == BlockForm::TableRow { header: false })
+            .collect();
+        assert_eq!(rows.len(), 3);
+        let targets: Vec<Vec<&str>> = rows
+            .iter()
+            .map(|b| b.inline_markers.iter().map(|m| m.target.as_str()).collect())
+            .collect();
+        assert_eq!(targets, [vec!["n"], vec![], vec![]]);
+        assert_eq!(rows[0].inline_markers[0].line, 3);
+        let refs: Vec<(&str, &str, u32)> = p
+            .inline_refs
+            .iter()
+            .map(|r| (r.ref_type.as_str(), r.target.as_str(), r.line))
+            .collect();
+        assert_eq!(refs, [("see-also", "m", 4)]);
+        assert_eq!(issues(&p), []);
     }
 }

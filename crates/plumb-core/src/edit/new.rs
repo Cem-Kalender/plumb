@@ -96,6 +96,13 @@ pub fn new_doc(corpus: &Corpus, doc_type: &str, title: &str, id: Option<&str>) -
         RelPath::new(&format!("{}/{slug_part}.md", dt.dir))
     }
     .expect("dir and slug are valid");
+    // 012 FR-042: never create a generated file.
+    if corpus.is_generated(&path) {
+        return Edit::refused(super::generated_file(
+            &path,
+            "create the document in the source the generated files come from, or use a document type whose files are not generated",
+        ));
+    }
 
     let mut text = format!("---\nid: {id}\ntype: {doc_type}\n");
     let mut fill_in = Vec::new();

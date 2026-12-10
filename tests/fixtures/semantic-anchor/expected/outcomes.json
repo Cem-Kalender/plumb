@@ -1,14 +1,14 @@
 {
-  "about": "010 US1 rows A1-A23 (spec.md), written by hand from the spec and the fixture's line numbers. Each row runs its steps in order on one temporary copy; the expectation is the last step's result. `marker` is the one line the last step inserts (before `line`, which is the marker's own line); a refusal writes nothing. `hint_contains` is a substring of the refusal's hint.",
+  "about": "010 US1 rows A1-A23 (spec.md), written by hand from the spec and the fixture's line numbers. Each row runs its steps in order on one temporary copy; the expectation is the last step's result. `marker` is the one line the last step inserts (before `line`, which is the marker's own line); a refusal writes nothing. `hint_contains` is a substring of the refusal's hint. 012 T014: every result gains `mention_changes` (spec FR-004); the fixture has no `[mentions]`, so every report is empty.",
   "rows": {
     "A1": {
       "steps": [{"scope": "policy-retention", "heading": "Retention periods"}],
-      "result": {"address": "policy-retention#retention-periods", "path": "policies/retention.md", "line": 12, "created": true},
+      "result": {"address": "policy-retention#retention-periods", "path": "policies/retention.md", "line": 12, "created": true, "already_anchored": false, "mention_changes": {"added": [], "removed": [], "changed": [], "counts": {"added": {"unlinked": 0, "linked": 0, "marked": 0, "dismissed": 0, "other": 0}, "removed": 0, "changed": 0, "moved": 0}}},
       "marker": "<!-- plumb:anchor retention-periods -->"
     },
     "A2": {
       "steps": [{"scope": "policy-retention", "heading": "Retention"}],
-      "result": {"address": "policy-retention#retention", "path": "policies/retention.md", "line": 16, "created": false}
+      "result": {"address": "policy-retention#retention", "path": "policies/retention.md", "line": 16, "created": false, "already_anchored": true, "mention_changes": {"added": [], "removed": [], "changed": [], "counts": {"added": {"unlinked": 0, "linked": 0, "marked": 0, "dismissed": 0, "other": 0}, "removed": 0, "changed": 0, "moved": 0}}}
     },
     "A3": {
       "steps": [{"scope": "policy-retention", "heading": "Retention", "anchor": "keep"}],
@@ -16,7 +16,7 @@
     },
     "A4": {
       "steps": [{"scope": "policy-retention", "heading": "Exceptions", "line": 25}],
-      "result": {"address": "policy-retention#exceptions-2", "path": "policies/retention.md", "line": 26, "created": true},
+      "result": {"address": "policy-retention#exceptions-2", "path": "policies/retention.md", "line": 26, "created": true, "already_anchored": false, "mention_changes": {"added": [], "removed": [], "changed": [], "counts": {"added": {"unlinked": 0, "linked": 0, "marked": 0, "dismissed": 0, "other": 0}, "removed": 0, "changed": 0, "moved": 0}}},
       "marker": "<!-- plumb:anchor exceptions-2 -->"
     },
     "A5": {
@@ -24,7 +24,7 @@
         {"scope": "policy-retention", "heading": "Exceptions", "line": 25},
         {"scope": "policy-retention", "heading": "Exceptions", "line": 30}
       ],
-      "result": {"address": "policy-retention#exceptions-3", "path": "policies/retention.md", "line": 31, "created": true},
+      "result": {"address": "policy-retention#exceptions-3", "path": "policies/retention.md", "line": 31, "created": true, "already_anchored": false, "mention_changes": {"added": [], "removed": [], "changed": [], "counts": {"added": {"unlinked": 0, "linked": 0, "marked": 0, "dismissed": 0, "other": 0}, "removed": 0, "changed": 0, "moved": 0}}},
       "marker": "<!-- plumb:anchor exceptions-3 -->"
     },
     "A6": {
@@ -36,12 +36,12 @@
     },
     "A7": {
       "steps": [{"scope": "policy-retention", "heading": "Exceptions", "line": 29}],
-      "result": {"address": "policy-retention#exceptions-2", "path": "policies/retention.md", "line": 30, "created": true},
+      "result": {"address": "policy-retention#exceptions-2", "path": "policies/retention.md", "line": 30, "created": true, "already_anchored": false, "mention_changes": {"added": [], "removed": [], "changed": [], "counts": {"added": {"unlinked": 0, "linked": 0, "marked": 0, "dismissed": 0, "other": 0}, "removed": 0, "changed": 0, "moved": 0}}},
       "marker": "<!-- plumb:anchor exceptions-2 -->"
     },
     "A8": {
       "steps": [{"scope": "policy-retention#archive", "heading": "Exceptions"}],
-      "result": {"address": "policy-retention#exceptions-2", "path": "policies/retention.md", "line": 26, "created": true},
+      "result": {"address": "policy-retention#exceptions-2", "path": "policies/retention.md", "line": 26, "created": true, "already_anchored": false, "mention_changes": {"added": [], "removed": [], "changed": [], "counts": {"added": {"unlinked": 0, "linked": 0, "marked": 0, "dismissed": 0, "other": 0}, "removed": 0, "changed": 0, "moved": 0}}},
       "marker": "<!-- plumb:anchor exceptions-2 -->"
     },
     "A9": {
@@ -62,7 +62,7 @@
     },
     "A12-anchor": {
       "steps": [{"scope": "policy-retention", "heading": "Überprüfung", "anchor": "ueberpruefung"}],
-      "result": {"address": "policy-retention#ueberpruefung", "path": "policies/retention.md", "line": 47, "created": true},
+      "result": {"address": "policy-retention#ueberpruefung", "path": "policies/retention.md", "line": 47, "created": true, "already_anchored": false, "mention_changes": {"added": [], "removed": [], "changed": [], "counts": {"added": {"unlinked": 0, "linked": 0, "marked": 0, "dismissed": 0, "other": 0}, "removed": 0, "changed": 0, "moved": 0}}},
       "marker": "<!-- plumb:anchor ueberpruefung -->"
     },
     "A13": {
@@ -75,27 +75,27 @@
     },
     "A15": {
       "steps": [{"scope": "policy-retention", "heading": "Retention schedule for scanned paper records held offsite by the storage vendors"}],
-      "result": {"address": "policy-retention#retention-schedule-for-scanned-paper-records", "path": "policies/retention.md", "line": 51, "created": true},
+      "result": {"address": "policy-retention#retention-schedule-for-scanned-paper-records", "path": "policies/retention.md", "line": 51, "created": true, "already_anchored": false, "mention_changes": {"added": [], "removed": [], "changed": [], "counts": {"added": {"unlinked": 0, "linked": 0, "marked": 0, "dismissed": 0, "other": 0}, "removed": 0, "changed": 0, "moved": 0}}},
       "marker": "<!-- plumb:anchor retention-schedule-for-scanned-paper-records -->"
     },
     "A16": {
       "steps": [{"scope": "policy-retention", "heading": "The ttl field"}],
-      "result": {"address": "policy-retention#the-ttl-field", "path": "policies/retention.md", "line": 55, "created": true},
+      "result": {"address": "policy-retention#the-ttl-field", "path": "policies/retention.md", "line": 55, "created": true, "already_anchored": false, "mention_changes": {"added": [], "removed": [], "changed": [], "counts": {"added": {"unlinked": 0, "linked": 0, "marked": 0, "dismissed": 0, "other": 0}, "removed": 0, "changed": 0, "moved": 0}}},
       "marker": "<!-- plumb:anchor the-ttl-field -->"
     },
     "A17": {
       "steps": [{"scope": "policy-retention", "heading": "Storage tiers"}],
-      "result": {"address": "policy-retention#storage-tiers", "path": "policies/retention.md", "line": 60, "created": true},
+      "result": {"address": "policy-retention#storage-tiers", "path": "policies/retention.md", "line": 60, "created": true, "already_anchored": false, "mention_changes": {"added": [], "removed": [], "changed": [], "counts": {"added": {"unlinked": 0, "linked": 0, "marked": 0, "dismissed": 0, "other": 0}, "removed": 0, "changed": 0, "moved": 0}}},
       "marker": "<!-- plumb:anchor storage-tiers -->"
     },
     "A18": {
       "steps": [{"scope": "policy-retention", "heading": "Legal basis"}],
-      "result": {"address": "policy-retention#legal-basis", "path": "policies/retention.md", "line": 64, "created": true},
+      "result": {"address": "policy-retention#legal-basis", "path": "policies/retention.md", "line": 64, "created": true, "already_anchored": false, "mention_changes": {"added": [], "removed": [], "changed": [], "counts": {"added": {"unlinked": 0, "linked": 0, "marked": 0, "dismissed": 0, "other": 0}, "removed": 0, "changed": 0, "moved": 0}}},
       "marker": "<!-- plumb:anchor legal-basis -->"
     },
     "A19": {
       "steps": [{"scope": "policies/crlf.md", "heading": "Scope"}],
-      "result": {"address": "policy-crlf#scope", "path": "policies/crlf.md", "line": 10, "created": true},
+      "result": {"address": "policy-crlf#scope", "path": "policies/crlf.md", "line": 10, "created": true, "already_anchored": false, "mention_changes": {"added": [], "removed": [], "changed": [], "counts": {"added": {"unlinked": 0, "linked": 0, "marked": 0, "dismissed": 0, "other": 0}, "removed": 0, "changed": 0, "moved": 0}}},
       "marker": "<!-- plumb:anchor scope -->"
     },
     "A20": {
@@ -108,7 +108,7 @@
     },
     "A22": {
       "steps": [{"scope": "policy-retention", "heading": "Retention periods"}],
-      "result": {"address": "policy-retention#retention-periods", "path": "policies/retention.md", "line": 12, "created": true},
+      "result": {"address": "policy-retention#retention-periods", "path": "policies/retention.md", "line": 12, "created": true, "already_anchored": false, "mention_changes": {"added": [], "removed": [], "changed": [], "counts": {"added": {"unlinked": 0, "linked": 0, "marked": 0, "dismissed": 0, "other": 0}, "removed": 0, "changed": 0, "moved": 0}}},
       "marker": "<!-- plumb:anchor retention-periods -->",
       "status_changed": [{"address": "policy-retention#retention-periods", "deleted": false}]
     },

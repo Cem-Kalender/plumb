@@ -1,0 +1,125 @@
+schema_version = 1
+
+[corpus]
+include = ["**/*.md"]
+exclude = ["README.md", "drafts/**", "**/.*/**"]
+
+[id]
+slug_max_len = 60
+
+[anchor]
+max_len = 40
+
+[terms]
+field = "defines"
+description = "Terms this document is the single authoritative definition of."
+
+[doc_types.regulation]
+description = "External law or regulation, quoted or summarized. Use for text the organization does not control."
+id_prefix = "reg"
+dir = "regulations"
+[doc_types.regulation.fields.title]
+description = "Official short title."
+required = true
+kind = "string"
+
+[doc_types.rule]
+description = "An internal rule that implements one or more regulations."
+id_prefix = "rule"
+dir = "rules"
+[doc_types.rule.fields.title]
+description = "Short imperative title."
+required = true
+kind = "string"
+
+[doc_types.procedure]
+description = "Step-by-step instructions that carry out rules."
+id_prefix = "proc"
+dir = "procedures"
+[doc_types.procedure.fields.title]
+description = "Task-oriented title."
+required = true
+kind = "string"
+
+[doc_types.definition]
+description = "The single authoritative definition of one or more terms."
+id_prefix = "def"
+dir = "definitions"
+[doc_types.definition.fields.title]
+description = "The primary term."
+required = true
+kind = "string"
+
+[doc_types.instructions]
+description = "Agent instruction file (CLAUDE.md, AGENTS.md, GEMINI.md). Points agents to the documents they must read; plumb plugin may append its block at the end, below your text."
+id_prefix = "agent"
+dir = "."
+[doc_types.instructions.fields.title]
+description = "What the instructions cover."
+required = true
+kind = "string"
+
+[ref_types.requires]
+description = "The source is only correct if the target stays as it is. Use when a change in the target may require changing the source."
+class = "hard"
+
+[ref_types.uses-term]
+description = "The source uses a term defined by the target. Informational."
+class = "soft"
+
+[ref_types.see-also]
+description = "Related reading. Informational."
+class = "soft"
+
+[[constraints]]
+description = "Every procedure carries out at least one rule."
+from = "procedure"
+to = "rule"
+selector = "requires"
+min = 1
+
+[[constraints]]
+description = "Regulations never depend on internal procedures."
+from = "regulation"
+to = "procedure"
+selector = "class:hard"
+forbid = true
+
+# Optional: report text that names a document or a defined term without a declared reference
+# (`plumb mentions`). Uncomment to enable; see docs/mentions.md.
+# [mentions]
+# addresses = "see-also"   # suggested type for address, name, key and path mentions
+# terms = "uses-term"      # term mentions (needs [terms]); suggested type
+# quiet_terms = ["Batch"]  # declared terms whose mentions are not reported (needs terms)
+
+# 012 US2 (spec FR-010–FR-014, rows H1–H23): heading titles that cannot flood the corpus with
+# name mentions. The example schema plus one `note` type, the numbering `dec` (defined by the
+# headings of the register `reg-dec`) and `[mentions]` (the last table: the row tests append
+# `quiet_names` to it). N = 9 documents with usable IDs (notes/a.md … notes/h.md and
+# regs/decisions.md). Synthetic content only. README.md locates each row; the variants are
+# built in memory by the row tests (crates/plumb-core/tests/heading_titles.rs,
+# crates/plumb/tests/cli_heading_titles.rs, crates/plumb-related/tests/related_012.rs).
+
+[doc_types.note]
+description = "Working notes."
+id_prefix = "note"
+dir = "notes"
+[doc_types.note.fields.title]
+description = "Short title."
+required = true
+kind = "string"
+[doc_types.note.fields.code]
+description = "A short code the note is known by."
+kind = "string"
+
+[numberings.dec]
+description = "Decisions, defined by the headings of the decision register. Cite one by its key, for example B1."
+pattern = "B[1-9][0-9]*"
+registers = ["reg-dec"]
+forms = ["heading"]
+
+[mentions]
+addresses = "see-also"
+# 012 row H18.
+names = ["code", { headings = true }]
+quiet_names = [""]

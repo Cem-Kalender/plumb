@@ -353,7 +353,12 @@
         "citation.ambiguous",
         "path.unresolved",
         "path.ambiguous",
-        "quiet-term.unknown"
+        "quiet-term.unknown",
+        "quiet-name.unknown",
+        "generated.marker",
+        "generated.unknown",
+        "ref.superseded",
+        "generated.file"
       ]
     },
     "RelPath": {

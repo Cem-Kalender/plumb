@@ -1,0 +1,12 @@
+[
+  {
+    "kind": "schema",
+    "path": "plumb.toml",
+    "line": null,
+    "key": "corpus.generated",
+    "code": "invalid-value",
+    "message": "must be a list of strings, globs of the generated files (read, never written by plumb)",
+    "cwd": null,
+    "resolved": null
+  }
+]

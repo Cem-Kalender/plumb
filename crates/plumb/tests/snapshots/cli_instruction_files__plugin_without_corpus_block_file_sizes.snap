@@ -4,17 +4,17 @@ expression: files
 ---
 {
   ".agents/skills/plumb/SKILL.md": 18011,
-  ".claude/plumb/.claude-plugin/plugin.json": 202,
-  ".claude/plumb/.mcp.json": 210,
-  ".claude/plumb/hooks/hooks.json": 585,
+  ".claude/plumb/.claude-plugin/plugin.json": 204,
+  ".claude/plumb/.mcp.json": 211,
+  ".claude/plumb/hooks/hooks.json": 587,
   ".claude/plumb/skills/plumb/SKILL.md": 17990,
-  ".codex/config.toml": 191,
-  ".codex/hooks.json": 687,
-  ".cursor/hooks.json": 202,
-  ".cursor/mcp.json": 266,
-  ".gemini/settings.json": 807,
-  ".github/hooks/plumb.json": 261,
-  ".github/mcp.json": 249,
+  ".codex/config.toml": 192,
+  ".codex/hooks.json": 689,
+  ".cursor/hooks.json": 203,
+  ".cursor/mcp.json": 267,
+  ".gemini/settings.json": 810,
+  ".github/hooks/plumb.json": 262,
+  ".github/mcp.json": 250,
   "AGENTS.md": 5463,
   "GEMINI.md": 1116
 }

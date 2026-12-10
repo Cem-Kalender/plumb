@@ -114,6 +114,12 @@ direct 1 proc-archive (hard) via procedures/archive.md:7
 - Without a committed `plumb.lock`, every section of the file counts as changed and the text
   starts with `plumb: no lock yet — showing all dependents of this file.`
 - Files outside the corpus (source code, excluded directories) produce no output.
+- An edited generated file (`[corpus] generated`, 0.1.10) starts its block with
+  `api/orders.md is generated ([corpus] generated in plumb.toml): a regeneration overwrites this edit; change the source it is generated from.`
+  The edit is reported as any other; the line redirects the agent to the file's source.
+- A dependent or requirement line of a superseded item (the target of a reference whose type has
+  `replaces = true`, or inside one; 0.1.10) ends with ` (superseded by <addresses>)`, for
+  example `direct 1 reg-dec@B1 (hard) via notes/ferry.md:7 (note-ferry requires) — text: … (superseded by reg-dec@B3)`.
 - Errors (no `plumb.toml`, an invalid schema, an unreadable file) produce a context starting with
   `plumb: ERROR — impact could not be computed:`.
 

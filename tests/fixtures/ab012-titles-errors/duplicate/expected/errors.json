@@ -1,0 +1,12 @@
+[
+  {
+    "kind": "schema",
+    "path": "plumb.toml",
+    "line": null,
+    "key": "mentions.quiet_names",
+    "code": "duplicate-quiet-name",
+    "message": "name `Layout` is listed more than once",
+    "cwd": null,
+    "resolved": null
+  }
+]

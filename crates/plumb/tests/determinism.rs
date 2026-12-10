@@ -3202,3 +3202,96 @@ fn sweep_011() {
         }
     }
 }
+
+/// 012 T049 (FR-062, research R13): every `ab012-*` fixture and each of its on-disk variants
+/// (`ab012-*-errors/<case>`): `validate` and `mentions --all` (local labels, `local_keys`,
+/// `common_names`, `other_candidates`, `not-a-candidate` markers, `generated`, `superseded_by`
+/// and the schema errors), `mentions` on the bases; `anchor --dry-run` (the mention report and
+/// `title_name`) on `ab012-anchor` and `ab012-titles`; `impact`, `requirements` and `graph` on
+/// `ab012-superseded`; in both formats: exit code and output identical under shuffled listings
+/// and 1/8 threads.
+#[test]
+fn sweep_012() {
+    // (fixture, `validate`'s exit code): 1 for findings, 3 for a schema error.
+    let bases = [
+        ("ab012-anchor", 0),
+        ("ab012-generated", 0),
+        ("ab012-keys", 0),
+        ("ab012-paths", 1),
+        ("ab012-superseded", 1),
+        ("ab012-titles", 0),
+    ];
+    let variants = [
+        ("ab012-generated-errors/bad-glob", 3),
+        ("ab012-generated-errors/duplicate", 3),
+        ("ab012-generated-errors/empty-entry", 3),
+        ("ab012-generated-errors/markers", 1),
+        ("ab012-generated-errors/not-a-list", 3),
+        ("ab012-generated-errors/unknown-glob", 1),
+        ("ab012-superseded-errors/chain", 1),
+        ("ab012-superseded-errors/hints", 1),
+        ("ab012-superseded-errors/mutual", 1),
+        ("ab012-superseded-errors/not-a-bool", 3),
+        ("ab012-superseded-errors/unknown-target", 1),
+        ("ab012-titles-errors/blank-entry", 3),
+        ("ab012-titles-errors/duplicate", 3),
+        ("ab012-titles-errors/empty-entry", 3),
+        ("ab012-titles-errors/empty-names", 3),
+        ("ab012-titles-errors/not-a-list", 3),
+        ("ab012-titles-errors/number-entry", 3),
+        ("ab012-titles-errors/without-names", 3),
+    ];
+    // Every on-disk variant is listed.
+    let mut on_disk: Vec<String> = Vec::new();
+    for errors in [
+        "ab012-generated-errors",
+        "ab012-superseded-errors",
+        "ab012-titles-errors",
+    ] {
+        for e in std::fs::read_dir(fixture_dir(errors)).unwrap() {
+            let e = e.unwrap();
+            if e.path().join("plumb.toml").is_file() {
+                on_disk.push(format!("{errors}/{}", e.file_name().into_string().unwrap()));
+            }
+        }
+    }
+    on_disk.sort();
+    let listed: Vec<String> = variants.iter().map(|(v, _)| v.to_string()).collect();
+    assert_eq!(on_disk, listed);
+
+    let mut runs: Vec<(std::path::PathBuf, Vec<&str>, i32)> = Vec::new();
+    for (fixture, code) in bases.iter().chain(variants.iter()) {
+        let dir = fixture_dir(fixture);
+        // A schema error stops every command with exit 3; else `mentions` exits 0.
+        let mentions = if *code == 3 { 3 } else { 0 };
+        runs.push((dir.clone(), vec!["validate"], *code));
+        runs.push((dir.clone(), vec!["mentions", "--all"], mentions));
+    }
+    for (fixture, _) in bases {
+        runs.push((fixture_dir(fixture), vec!["mentions"], 0));
+    }
+    let anchor = fixture_dir("ab012-anchor");
+    runs.push((
+        anchor.clone(),
+        vec!["anchor", "--dry-run", "note-ferry", "Crossing"],
+        0,
+    ));
+    runs.push((anchor, vec!["anchor", "--dry-run", "reg-dec", "Log"], 0));
+    runs.push((
+        fixture_dir("ab012-titles"),
+        vec!["anchor", "--dry-run", "note-a", "Requirements"],
+        0,
+    ));
+    let superseded = fixture_dir("ab012-superseded");
+    runs.push((superseded.clone(), vec!["impact", "reg-dec@B1"], 0));
+    runs.push((superseded.clone(), vec!["requirements", "note-ferry"], 0));
+    runs.push((superseded, vec!["graph"], 1));
+    for (dir, args, code) in &runs {
+        for fmt in ["text", "json"] {
+            let mut all = vec!["--format", fmt];
+            all.extend_from_slice(args);
+            let out = assert_deterministic(&all, dir);
+            assert_eq!(out.code, *code, "{} {all:?}: {}", dir.display(), out.stdout);
+        }
+    }
+}

@@ -131,6 +131,13 @@
           "items": {
             "$ref": "#/$defs/NotlinksProblem"
           }
+        },
+        "superseded_by": {
+          "description": "012 FR-053 (additive): the replacements of the queried target (a plain `impact`) or of the\nfile (`--changed`) when it is superseded, sorted; omitted when empty or refused.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Address"
+          }
         }
       },
       "required": [
@@ -174,6 +181,13 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/Location"
+          }
+        },
+        "superseded_by": {
+          "description": "012 FR-053 (additive): the replacements of this item when it is superseded (a\n`replaces = true` reference to it or to a node containing it), sorted; omitted when empty.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Address"
           }
         }
       },
@@ -372,7 +386,12 @@
         "citation.ambiguous",
         "path.unresolved",
         "path.ambiguous",
-        "quiet-term.unknown"
+        "quiet-term.unknown",
+        "quiet-name.unknown",
+        "generated.marker",
+        "generated.unknown",
+        "ref.superseded",
+        "generated.file"
       ]
     },
     "Mention": {
@@ -421,16 +440,33 @@
           ]
         },
         "link_command": {
-          "description": "Resolution 1: the `plumb link` command that declares the reference (with the suggested\ntype, or a placeholder naming the hard and soft reference types), shell-quoted.",
-          "type": "string"
+          "description": "Resolution 1: the `plumb link` command that declares the reference (with the suggested\ntype, or a placeholder naming the hard and soft reference types), shell-quoted. 012\nFR-045: omitted for a mention in a generated file (`link` refuses a write there).",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "marker": {
-          "description": "Resolution 2: the mention marker stating that the mention is not a reference.",
-          "type": "string"
+          "description": "Resolution 2: the mention marker stating that the mention is not a reference. 012\nFR-045: omitted for a mention in a generated file (a marker there is the finding\n`generated.marker`).",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "notlink_command": {
           "description": "006 resolution 3: the `plumb notlink` command that records that the text is not a link\n(with a placeholder for the reason), shell-quoted.",
           "type": "string"
+        },
+        "other_candidates": {
+          "description": "012 FR-030 (advisory): on a path mention the ranking resolved without a selecting\nmarker, every other file its readings name (the mentioning file included), sorted by\n`path`; a mention marker in the same block naming one selects it. Omitted when empty:\nalways for other kinds, marker-selected and self mentions. Never read by a status, a\ncount, a finding, `--apply` or `lock`.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/OtherCandidate"
+          }
+        },
+        "generated": {
+          "description": "012 FR-045: `true` when the mentioning item is in a generated file (`[corpus]\ngenerated`): plumb never writes there (`link` and `--apply` refuse), so record it as not\na link or declare the reference in the file's source. Omitted when false.",
+          "type": "boolean"
         }
       },
       "required": [
@@ -442,8 +478,6 @@
         "kind",
         "text",
         "status",
-        "link_command",
-        "marker",
         "notlink_command"
       ]
     },
@@ -482,6 +516,24 @@
           "type": "string",
           "const": "dismissed"
         }
+      ]
+    },
+    "OtherCandidate": {
+      "description": "012 data-model.md `Mention.other_candidates` (FR-030): another file the readings of a\nmention's written path name.",
+      "type": "object",
+      "properties": {
+        "path": {
+          "description": "The file's corpus path.",
+          "$ref": "#/$defs/RelPath"
+        },
+        "address": {
+          "description": "The item the path would name in it (006 FR-013's fragment rule): the file, or its\nsection.",
+          "$ref": "#/$defs/Address"
+        }
+      },
+      "required": [
+        "path",
+        "address"
       ]
     },
     "NotlinksProblem": {

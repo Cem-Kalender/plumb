@@ -4,10 +4,12 @@ expression: text.stdout
 ---
 services/billing/CLAUDE.md:15:26  agent-billing#layout names agent-root (path), marked
 services/billing/CLAUDE.md:19:13  agent-billing#layout names doc-billing-decisions (path), no declared reference
+  another reading names docs/decisions.md (doc-decisions); if that file is meant: <!-- plumb:mention doc-decisions -->
   link:  plumb link agent-billing#layout see-also doc-billing-decisions
   or mark as a plain mention:  <!-- plumb:mention doc-billing-decisions -->
   or record as not a link:  plumb notlink agent-billing#layout doc-billing-decisions --text docs/decisions.md --reason '<why it is not a link>'
 services/billing/docs/guide/invoicing.md:11:9  doc-billing-invoicing#decisions names doc-billing-decisions (path), no declared reference
+  another reading names docs/decisions.md (doc-decisions); if that file is meant: <!-- plumb:mention doc-decisions -->
   link:  plumb link doc-billing-invoicing#decisions see-also doc-billing-decisions
   or mark as a plain mention:  <!-- plumb:mention doc-billing-decisions -->
   or record as not a link:  plumb notlink doc-billing-invoicing#decisions doc-billing-decisions --text docs/decisions.md --reason '<why it is not a link>'
@@ -25,19 +27,24 @@ services/billing/docs/guide/invoicing.md:17:14  doc-billing-invoicing#decisions 
   or mark as a plain mention:  <!-- plumb:mention doc-policies -->
   or record as not a link:  plumb notlink doc-billing-invoicing#decisions doc-policies --text docs/policies.md --reason '<why it is not a link>'
 services/billing/docs/guide/invoicing.md:18:17  doc-billing-invoicing#decisions names doc-services-shared (path), no declared reference
+  another reading names docs/shared.md (doc-shared); if that file is meant: <!-- plumb:mention doc-shared -->
   link:  plumb link doc-billing-invoicing#decisions see-also doc-services-shared
   or mark as a plain mention:  <!-- plumb:mention doc-services-shared -->
   or record as not a link:  plumb notlink doc-billing-invoicing#decisions doc-services-shared --text docs/shared.md --reason '<why it is not a link>'
 services/billing/docs/guide/invoicing.md:19:11  doc-billing-invoicing#decisions names doc-billing-common (path), no declared reference
+  another reading names docs/common.md (doc-common); if that file is meant: <!-- plumb:mention doc-common -->
+  another reading names services/docs/common.md (doc-services-common); if that file is meant: <!-- plumb:mention doc-services-common -->
   link:  plumb link doc-billing-invoicing#decisions see-also doc-billing-common
   or mark as a plain mention:  <!-- plumb:mention doc-billing-common -->
   or record as not a link:  plumb notlink doc-billing-invoicing#decisions doc-billing-common --text docs/common.md --reason '<why it is not a link>'
 services/billing/docs/guide/invoicing.md:20:20  doc-billing-invoicing#decisions names doc-services-common (path), marked
 services/billing/docs/guide/invoicing.md:21:29  doc-billing-invoicing#decisions names doc-billing-decisions (path), no declared reference
+  another reading names docs/decisions.md (doc-decisions); if that file is meant: <!-- plumb:mention doc-decisions -->
   link:  plumb link doc-billing-invoicing#decisions see-also doc-billing-decisions
   or mark as a plain mention:  <!-- plumb:mention doc-billing-decisions -->
   or record as not a link:  plumb notlink doc-billing-invoicing#decisions doc-billing-decisions --text docs/decisions.md --reason '<why it is not a link>'
 services/billing/docs/guide/invoicing.md:22:24  doc-billing-invoicing#decisions names doc-billing-decisions (path), no declared reference
+  another reading names docs/decisions.md (doc-decisions); if that file is meant: <!-- plumb:mention doc-decisions -->
   link:  plumb link doc-billing-invoicing#decisions see-also doc-billing-decisions
   or mark as a plain mention:  <!-- plumb:mention doc-billing-decisions -->
   or record as not a link:  plumb notlink doc-billing-invoicing#decisions doc-billing-decisions --text docs/decisions.md --reason '<why it is not a link>'
@@ -58,12 +65,14 @@ services/billing/docs/guide/invoicing.md:26:32  doc-billing-invoicing#decisions 
   or mark as a plain mention:  <!-- plumb:mention doc-notes -->
   or record as not a link:  plumb notlink doc-billing-invoicing#decisions doc-notes --text docs/notes.md --reason '<why it is not a link>'
 services/billing/docs/guide/invoicing.md:28:26  doc-billing-invoicing#decisions names doc-billing-decisions (path), marked
+  another reading names docs/decisions.md (doc-decisions); if that file is meant: <!-- plumb:mention doc-decisions -->
 services/billing/docs/guide/invoicing.md:38:43  doc-billing-invoicing#reference names doc-billing-decisions (path), no declared reference
+  another reading names docs/decisions.md (doc-decisions); if that file is meant: <!-- plumb:mention doc-decisions -->
   link:  plumb link doc-billing-invoicing#reference see-also doc-billing-decisions
   or mark as a plain mention:  <!-- plumb:mention doc-billing-decisions -->
   or record as not a link:  plumb notlink doc-billing-invoicing#reference doc-billing-decisions --text docs/decisions.md --reason '<why it is not a link>'
-unused mention marker docs/missing.md:19  doc-policies (block scope): covers-nothing
-unused mention marker services/billing/docs/guide/invoicing.md:21  doc-policies (block scope): covers-nothing
+Marker <!-- plumb:mention doc-policies --> at docs/missing.md:19 names no file its paths can name (`docs/retired.md`: no file); name one, or write the path from the corpus root (/…) or this file's directory (./…).
+Marker <!-- plumb:mention doc-policies --> at services/billing/docs/guide/invoicing.md:21 names no file its paths can name (`docs/decisions.md`: docs/decisions.md, services/billing/docs/decisions.md); name one, or write the path from the corpus root (/…) or this file's directory (./…).
 unused mention marker services/billing/docs/guide/invoicing.md:28  doc-decisions (block scope): covers-nothing
 Ambiguous path services/billing/CLAUDE.md:11:7 CLAUDE.md (agent-billing#layout): CLAUDE.md, services/billing/CLAUDE.md
 Ambiguous path services/billing/CLAUDE.md:13:37 CLAUDE.md (agent-billing#layout): CLAUDE.md, services/billing/CLAUDE.md

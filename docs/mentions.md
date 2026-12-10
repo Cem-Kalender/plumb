@@ -89,12 +89,18 @@ Two readings with the same path are one. The **candidates** are the corpus files
 unambiguous ID that the readings name, each at its nearest reading's rank. Then:
 
 1. An **occurrence marker** selects: a mention marker inline in the path's own block (the same
-   paragraph, heading, list item or table row) that names one candidate's target (the file, or
-   its section for a destination with a fragment) or a node enclosing it selects that candidate,
-   whatever its rank. The mention is then marked (or linked, when a reference also covers it),
-   and the marker counts as used, also when it selects the mentioning file itself (a self
-   mention). Markers in one block that select different candidates select none. A marker naming
-   no candidate selects nothing and keeps its usual meaning. Declared references never select.
+   paragraph, heading, list item or table row) that names the target of a candidate or of a
+   **suffix match** (the file, or its section for a destination with a fragment) or a node
+   enclosing it selects that file, whatever its rank. A suffix match (0.1.10, spec 012 US4) is a
+   corpus file with a usable, unambiguous ID whose path ends with the written path's components,
+   as the hint below compares them: `` `runbook.md` `` with `<!-- plumb:mention dep-runbook -->`
+   names `deploy/runbook.md` even when no reading reaches it, and so resolves a path that would
+   otherwise be unresolved. The mention is then marked (or linked, when a reference also covers
+   it), and the marker counts as used, also when it selects the mentioning file itself (a self
+   mention). A marker naming a suffix match that is no candidate selects only when no marker of
+   the block names a candidate. Markers in one block that select different files select none. A
+   marker naming a node inside the file (`dep-readme#steps` for `README.md`) selects nothing.
+   Declared references never select.
 2. Otherwise the **nearest-ranked candidate** wins.
 3. **Self tie**: when that nearest candidate is the mentioning file and a farther reading names
    another candidate, the path is an **ambiguous path**: not a mention, not dropped, listed in
@@ -123,6 +129,39 @@ Examples, with path roots `services` and `services/billing`, written in
 To resolve an ambiguous path, write it from the corpus root with `/`, relative to the file with
 `./`, or put a mention marker naming the meant document in the same block.
 
+**Other candidates** (0.1.10, spec 012 US4). The ranking above is unchanged, so no path that names
+a file changes its target; but when the nearest reading wins (no marker selected) and other
+readings name other candidates, the mention lists them in `other_candidates`, one
+`{ path, address }` each, sorted by path, the mentioning file included (omitted when there are
+none: always for a marker-selected or self mention and for an ambiguous path). The `--review` line
+of the mention's key carries the union over its locations, and the text output and the post-edit
+hook print one line per other candidate under the mention:
+
+```text
+svc/guide.md:8:14  svc-guide names agent-svc (path), no declared reference
+  another reading names CLAUDE.md (agent-root); if that file is meant: <!-- plumb:mention agent-root -->
+```
+
+The list is advisory: it never changes a status, a count, a finding (only the self tie is
+`path.ambiguous` under strict paths), `--apply` or `lock`. Read it before accepting a path
+mention; if the other file is meant, write `/CLAUDE.md` (the corpus root) or `./…` (this file's
+directory), or put the printed marker in the same block.
+
+**Markers in table rows** (0.1.10). A plumb comment after a table row's last cell, on the row's own
+line (`` | `README.md` | deploy notes | <!-- plumb:mention dep-readme --> ``), belongs to that row
+as if written at the end of its last cell: a mention marker is an inline marker of the row, a
+reference marker is the row's (an entry's reference in an entry row, else `marker.misplaced`).
+Before 0.1.10 such comments were dropped silently.
+
+**A marker that names no candidate** (0.1.10). An inline mention marker in a block with a path,
+that covers no mention and names a file that is no candidate and no suffix match of any path in
+that block, is an unused marker with reason `not-a-candidate`, with `paths` (each path of the
+block: `text` and its candidates' paths). Unlike other unused markers it is listed in every
+listing mode of `plumb mentions` (not only `--all`) and by the post-edit hook for the edited file,
+with the line
+`Marker <!-- plumb:mention note-ferry --> at docs/ops.md:10 names no file its paths can name (`README.md`: README.md); name one, or write the path from the corpus root (/…) or this file's directory (./…).`
+It stays advisory: never a finding, never a reason for `lock` to refuse.
+
 ### Missing files
 
 A path whose readings name no candidate is an **unresolved path** (0.1.7, spec 008 US2) when no
@@ -131,8 +170,8 @@ reading names a corpus file at all (with or without an ID) and every reading lie
 (the paths discovery would load if a file existed there). Otherwise it is silent: plumb never
 reports a path to an excluded or non-corpus file, or one leaving the corpus root, since it
 cannot know whether that file exists. A path that names nothing by the decoding rule above is
-silent too, a mention marker never makes a path resolve, and a file without a usable ID reports
-nothing. With `[mentions] code_spans = true`, a code span matched as a whole as an address, key,
+silent too, only a marker selecting a suffix match (above) makes a path resolve, and a file
+without a usable ID reports nothing. With `[mentions] code_spans = true`, a code span matched as a whole as an address, key,
 name or term (see [Code spans](#section-titles-and-code-spans)) is that mention and never an
 unresolved path.
 
@@ -273,6 +312,18 @@ Each unlinked mention comes with three resolutions:
   `plumb notlink <source> <target> --text <text> --reason <why>` (the mention's
   `notlink_command`, with the reason to fill in). See "Not a link" below.
 
+**A mention in a generated file** (0.1.10; a file matched by `[corpus] generated`) has
+`generated: true` in `plumb mentions` and in its `--review` line, and its text line ends with
+` (generated file: record it as not a link or declare the reference in its source)`. plumb never
+writes into such a file: `plumb link` refuses with `generated.file`, `--apply` refuses the line
+(`review.link-refused` with rule `generated.file`), and a mention marker there is the finding
+`generated.marker`. So such a mention offers neither: it has no `link_command` and no `marker`
+(no `link:` or `or mark as a plain mention:` line, none in the post-edit hook, and no "if that
+file is meant" line for its other candidates), and its review line has `suggested_type: null`;
+only `notlink_command` remains. Record it as not a link (`plumb.notlinks` is no generated file), or declare
+the reference in the source the file is generated from. Mentions *of* a generated document
+from other files are resolved as usual.
+
 ## Not a link (`plumb.notlinks`)
 
 `plumb.notlinks`, at the corpus root next to `plumb.acks`, holds reviewed "not a link" decisions,
@@ -286,13 +337,43 @@ one JSON line per record after a header line, sorted by key and deduplicated:
 The key is (`from`, `to`, `text`): the mentioning item, the mentioned item and the mention's
 text exactly as `plumb mentions` shows it (for a path mention the path as written). For an
 undefined citation `to` is `<numbering>:<key>`, for an unresolved path `path:` (0.1.7; 0.1.6
-reports such a record as malformed). A record
-applies while an unlinked mention with its key exists, whatever else changes in the mentioning
-item; the mention is then **dismissed**: not listed without `--all`, not shown by the hooks,
-`impact`, `requirements` or MCP, and not counted as unlinked by `status`. A record whose mention
-is gone (the text was removed, or a reference or mention marker now covers it) is **unused**:
-`plumb mentions --all` lists it in `unused_notlinks`, and `plumb notlink --prune` removes exactly
-the unused records. `plumb notlink` refuses a key that is not a current unlinked mention.
+reports such a record as malformed).
+
+A record **applies by containment** (0.1.10): it applies to every occurrence with its `text`
+whose mentioning item `from` contains (`from` itself, or a section or entry inside it) and whose
+mentioned item `to` contains (for an undefined citation or an unresolved path, `to` must be equal).
+So a decision survives every new anchor: after `plumb anchor` (or an anchor written by hand,
+`rename-id` of a section, a merge) the occurrence now in a section of `from`, or now naming a
+section or entry of `to`, is still covered; a section does not contain its sibling. An
+occurrence a record applies to, neither linked nor marked, is **dismissed**: not listed without
+`--all`, not shown by the hooks, `impact`, `requirements` or MCP, and not counted as unlinked by
+`status`. A record is **used** when it dismisses at least one current occurrence (two records
+applying to one occurrence are both used); otherwise it is **unused** (the text was removed, or a
+reference or mention marker now covers it): `plumb mentions --all` lists it in
+`unused_notlinks`, and `plumb notlink --prune` removes exactly the unused records. Two
+occurrences are never dismissed, so a record applying only to them is unused: an undefined
+citation of a numbering with `undefined = "finding"` and a path under `unresolved_paths =
+"finding"`.
+
+`plumb notlink <from> <to> --text <x>` considers the occurrences with text `x` the record would
+apply to: it writes the record when one of them is unlinked, and otherwise refuses with
+`notlink.already-dismissed` (one is dismissed), `notlink.not-unlinked` (all are linked or marked)
+or `notlink.no-mention` (there are none). So `from` may be a document whose sections hold the
+occurrences. `--review` lines and `--apply` keep exact keys.
+
+**Upgrade effect** (0.1.10): a record written by 0.1.9 keyed on a document now also dismisses the
+occurrences with its text in that document's anchored sections, and one whose `to` is a document
+those naming its sections and entries. Such occurrences leave the unlinked lists; nothing else
+changes.
+
+**Anchoring reports the change.** `plumb anchor` (and `--dry-run`, which writes nothing) returns
+`mention_changes`: every element of `plumb mentions --all` the anchor adds, removes or changes
+(`common_terms` and `common_names` excepted), with `counts`; a change whose only difference is
+the mentioning item and the commands built from it is counted as `moved` (the decision is kept).
+With `{ headings = true }` it adds `title_name`: the title, whether it is a name (`carries_name`:
+no other heading has it) and how many headings have it, and for a name the documents with an
+open mention of it after the write, N and whether it is common (see
+[Common names](#common-names)); when common, `quiet_names` holds the setting the text prints.
 
 Only `plumb notlink` (`--prune`, `--normalize`) and `plumb rename-id` write the file, always in
 canonical form. Add `plumb.notlinks merge=union` to `.gitattributes`; after a union merge,
@@ -300,8 +381,8 @@ canonical form. Add `plumb.notlinks merge=union` to `.gitattributes`; after a un
 `notlinks_problems` (`notlinks.not-canonical`, `notlinks.conflict`, `notlinks.malformed`),
 never as validation findings: a malformed line is an input error (exit 5, the result still
 printed) for `plumb mentions`, `plumb status` and `plumb notlink`, and only makes the mention
-lists of `impact`, `requirements` and the post-edit hook incomplete (`complete: false`, exit code
-unchanged). `validate`, `lock`, `stale`, `check` and the stop hook never read the file, so a
+lists of `impact`, `requirements`, `anchor` (0.1.10) and the post-edit hook incomplete
+(`complete: false`, exit code unchanged). `validate`, `lock`, `stale`, `check` and the stop hook never read the file, so a
 record never changes their results. `rename-id` rewrites the records and keeps malformed lines as
 they are.
 
@@ -463,6 +544,48 @@ with `undefined = "finding"` cannot be dismissed: `plumb notlink` refuses them
 (`notlink.strict-numbering`, exit 1), their `notlink_command` is `null`, and an existing record
 for one is never applied and is listed as unused (validation never reads `plumb.notlinks`).
 `key` mentions of any numbering are linked, marked and recorded as not a link like any mention.
+
+**A document's own labels** (0.1.10, specification: `specs/012-ab-gaps/spec.md` User Story 3).
+Short keys such as `B1` are also used by ordinary documents for their own items: plan steps
+("- B1. Gather data"), log entries (`## B2 — Session two`), option tables (`| B3 | option C |`).
+In a document that is a register of no numbering, a key K of a numbering whose `scope` contains
+the document is the document's **own label** when one of its blocks of a defining shape starts
+with K: a top-level table row that is not a header row, a top-level list item, or a heading of
+level 2 to 6, by the definition rule above (emphasis and a code span around the key are fine; a
+paragraph, a nested item, a header row and an emphasized line never define a label, whatever the
+numbering's `forms` and `sections`, which only restrict registers). K is compared under the
+numbering's `case`. Then no occurrence of K in that document, the defining ones included, is a
+citation of that numbering: no `key` mention, no undefined citation, no ambiguous key, so no
+`citation.undefined` or `citation.ambiguous` finding either; the text is consumed as a citation
+would be (whole tokens: a label `B12` leaves `B1` a citation). Other keys and other documents are
+unchanged, and a register (of any numbering) has no own labels.
+
+`plumb mentions` lists each label that changes a result in `local_keys` (every listing mode,
+narrowed by document, omitted when empty): `path`, `document`, `key` (as written at its first
+defining block), `line` (that block's line), `numberings` (sorted) and `occurrences` (the
+occurrences of the key in the document that are no citation, the defining ones included). The
+text prints one line per label and then how to cite the register there instead:
+
+```text
+Local key `B1` in notes/plan.md:8 (note-plan's own label): 2 occurrences not read as citations of dec.
+To cite a register's key in such a document, bind the document in the numbering's `binds`.
+```
+
+**`binds` wins.** Inside a region a matching numbering binds (see [Key bindings](#key-bindings)),
+a key is read by the binding rule and never taken for a local label, and a defining block there
+defines no label for the rest of the document either. That is the fix for the one
+case the structural rule gets wrong: a trace matrix that cites the register row by row
+(`| B1 | done |` in a status document) starts its rows with the keys exactly as a list of the
+document's own labels does, so its keys become local labels and stop being citations. The
+document is listed in `local_keys`; one entry, `binds = ["doc:<its id>"]` on the numbering,
+restores every citation. The opposite error, every plan step and log entry reported as a citation
+of the register, cost far more review: each had to be rejected one by one.
+
+**Upgrade effect** (0.1.10): occurrences of a document's own labels that 0.1.9 reported as `key`
+mentions, undefined citations or ambiguous keys are no longer reported (and no longer pair the
+document with the register in `plumb related`); a not-a-link record written for one becomes
+unused. The same rule holds in validation, `status`, the hooks, `impact` and `requirements`,
+`related` and `view`.
 
 ### Key bindings
 
@@ -631,12 +754,14 @@ code_spans = true          # a code span holding exactly an ID, key, name or ter
                            # (optional; 0.1.7)
 quiet_terms = ["Ledger"]   # declared terms whose mentions are not reported (optional; 0.1.9;
                            # needs `terms`)
+quiet_names = ["Layout"]   # names whose mentions are not reported (optional; 0.1.10; needs
+                           # `names`)
 ```
 
 Without the table only address mentions are reported, with no suggested type. An unknown
 reference type or field, `terms` without `[terms]`, a duplicate or the terms field in `names`,
 or an unknown key is a schema error (exit 3). `quiet_terms` is described under
-[Common terms](#common-terms). `path_roots` is described under
+[Common terms](#common-terms), `quiet_names` under [Common names](#common-names). `path_roots` is described under
 [Path roots](#path-roots-sub-projects), `unresolved_paths` (any value other than `"advisory"` or
 `"finding"` is `invalid-value`) under [Missing files](#missing-files), `{ headings = true }` and
 `code_spans` under [Section titles and code spans](#section-titles-and-code-spans).
@@ -707,14 +832,54 @@ files, changes no scan. `plumb guide` names the quiet terms when the list is set
 | two entries equal after normalization | schema error, exit 3 | `mentions.quiet_terms` `duplicate-quiet-term` |
 | an entry that no document declares | finding (error), exit 1 | `quiet-term.unknown` at `plumb.toml`, on the line of the `quiet_terms` key, with the closest declared term (in its declared spelling) as suggestion |
 
+## Common names
+
+The same rule holds for names (0.1.10): a name, a field value of `[mentions] names` or a section
+title, is **common** when D² > N, with D the documents holding an open `name` mention of it and N
+the scanned documents, counted per mentioned item, carried value and name source. In JSON,
+`result.common_names` lists each with `name` (the value as carried: for a case-`ignore` source
+its smallest spelling as written), `field` (the field, or `#heading` for a title), `names` (the
+mentioned item), `documents` (D), `scanned` (N) and `mentions`, sorted by `documents`
+descending, then `name`, then `names`; omitted when empty; corpus-wide counts and narrowing as
+for common terms. The text output prints one line per common name after the common terms, then
+the setting:
+
+```text
+Common name `Layout` (#heading of note-a#layout): open mentions in 4 of 9 documents (5 mentions); too common to review one by one.
+To stop reporting their mentions, set in plumb.toml under [mentions]:
+quiet_names = ["Layout"]
+```
+
+The printed setting holds the existing `quiet_names` entries first, then each common name once.
+
+**The fix: `[mentions] quiet_names`.** An entry equal to a carried value under that value's
+source's `case` (`exact`: byte for byte; `ignore`: folded as names are) quiets it: the value
+produces no `name` mention in any status and is never common. It stays a name for every other
+rule (`ambiguous_names`, the resolution rules below), and the scanner still matches it: where at
+least one of its carriers is in scope for the mentioning file, it competes as a name match of its
+length and, when it wins, consumes its text and is reported nowhere, whether its carriers would
+make it a mention or ambiguous. So no shorter name, term or key inside it is reported (with
+`quiet_names = ["Night fares"]`, the title `Fares` inside "Night fares" is no mention), and a
+mention marker that covered only quiet occurrences covers nothing. `plumb anchor` reports, with
+`{ headings = true }`, whether the title it anchors is a name and whether it is common
+(`title_name`); when it is, the same setting line follows. `plumb guide` names the quiet names
+when the list is set.
+
+| Problem | Kind | Code or rule |
+|---|---|---|
+| not a list of strings, or an entry empty after whitespace collapsing | schema error, exit 3 | `mentions.quiet_names` `invalid-value` |
+| the key without a `names` entry | schema error, exit 3 | `mentions.quiet_names` `quiet-names-without-names` |
+| two byte-equal entries | schema error, exit 3 | `mentions.quiet_names` `duplicate-quiet-name` |
+| an entry that no item carries under any source's case rule | finding (error), exit 1 | `quiet-name.unknown` at `plumb.toml`, on the line of the `quiet_names` key, with the closest carried value as suggestion |
+
 ## Section titles and code spans
 
 Specification: `specs/008-resolution/` (spec.md FR-030–FR-033, contracts/syntax.md "US4"). Both
 are opt-in (0.1.7); a schema without them behaves as before.
 
 **Section titles.** An entry `{ headings = true }` in `[mentions] names` (with `scope` and
-`case` as for a field entry; at most one) lets every anchored section carry its heading title as
-a name:
+`case` as for a field entry; at most one) lets an anchored section carry its heading title as a
+name when no other heading of the corpus has that title (0.1.10):
 
 ```toml
 [mentions]
@@ -726,7 +891,17 @@ markers removed), whitespace runs as one space, trimmed. When the heading define
 numbering with the `heading` form, the key and the characters after it that are not letters or
 digits are removed: `## 8.2 Storage limits` is titled "Storage limits", `## ADR-12: Use one
 database` "Use one database", and `## ADR-12` carries no name. A heading without an anchor, or
-whose anchor is declared twice, carries none. A title is matched in text, where code spans are
+whose anchor is declared twice, carries none.
+
+**A title is a name only when it is unique.** Every top-level heading of level 2–6 (anchored or
+not) of every document with a usable, unambiguous ID counts, its title computed as above and
+compared under the entry's `case`; a title two or more headings have is no name of any of them:
+no mention and no `ambiguous_names` entry. So anchoring one of many `## Requirements` chapters
+never turns every "Requirements" in the corpus into a mention, and whether a title is a name
+does not depend on which of the headings happen to be anchored. Level-1 headings, headings
+nested in a blockquote or list, and files without a usable ID are not counted. (0.1.7–0.1.9 let
+every anchored section carry its title, so two anchored sections with one title were
+ambiguous.) A title is matched in text, where code spans are
 not read: a title holding inline code (``## The `retry` limit``) is matched only where it is
 written without backticks ("the retry limit").
 
@@ -744,11 +919,12 @@ sections through their titles:
 
 An ambiguous value is listed in `ambiguous_names` once per source and set of candidates; the
 heading source's entry has `field` `#heading`, `documents` `[]` and `sections`, the sections
-whose title it is:
+whose title it is. Since a title is unique among headings, such an entry pairs it with a
+document carrying the same value through a name field:
 
 ```json
-{ "name": "Archive rules", "field": "#heading", "documents": [],
-  "sections": ["policy-archive#rules", "policy-ledger#rules"] }
+{ "name": "Month-end close", "field": "#heading", "documents": [],
+  "sections": ["policy-ledger#close"] }
 ```
 
 At equal length an address still wins over a title (a title equal to a document ID is an

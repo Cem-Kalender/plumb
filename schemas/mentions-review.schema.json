@@ -89,7 +89,7 @@
           "type": "string"
         },
         "suggested_type": {
-          "description": "The suggested reference type (003 FR-006), or `null`. Never applied implicitly: an\naccept names its `type`.",
+          "description": "The suggested reference type (003 FR-006), or `null`. Never applied implicitly: an\naccept names its `type`. 012 FR-045: `null` for a mention in a generated file.",
           "type": [
             "string",
             "null"
@@ -101,6 +101,17 @@
           "items": {
             "$ref": "#/$defs/ReviewLocation"
           }
+        },
+        "other_candidates": {
+          "description": "012 FR-030 (advisory): for a path key, the other files its locations' readings name\n(the union of their mentions' `other_candidates`, sorted by `path`, each once); omitted\nwhen empty. A mention marker naming one of them selects it.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/OtherCandidate"
+          }
+        },
+        "generated": {
+          "description": "012 FR-045: `true` when the mentioning item is in a generated file (`[corpus]\ngenerated`): an accept is refused (`review.link-refused`, rule `generated.file`); reject\nit, or declare the reference in the file's source. Omitted when false.",
+          "type": "boolean"
         },
         "decision": {
           "description": "Always `null`: the agent fills in `\"accept\"` (with `type`) or `\"reject\"` (with `reason`).",
@@ -142,6 +153,28 @@
     },
     "RelPath": {
       "description": "A corpus-relative path: `/`-separated, valid UTF-8, no empty, `.` or `..` segments, never\nabsolute (data-model.md `Corpus.files`).",
+      "type": "string"
+    },
+    "OtherCandidate": {
+      "description": "012 data-model.md `Mention.other_candidates` (FR-030): another file the readings of a\nmention's written path name.",
+      "type": "object",
+      "properties": {
+        "path": {
+          "description": "The file's corpus path.",
+          "$ref": "#/$defs/RelPath"
+        },
+        "address": {
+          "description": "The item the path would name in it (006 FR-013's fragment rule): the file, or its\nsection.",
+          "$ref": "#/$defs/Address"
+        }
+      },
+      "required": [
+        "path",
+        "address"
+      ]
+    },
+    "Address": {
+      "description": "`<doc-id>`, `<doc-id>#<anchor-id>` or (006 US6) the entry form `<doc-id>@<key>`. Total order:\nbyte order of the string, so a file sorts directly before its own sections (data-model.md\n`Address`). Entries are not contiguous with them: `@` (0x40) is above `-` (0x2d), so\n`rule-a@K` sorts after `rule-a-x`; nothing relies on an ID's addresses being adjacent.",
       "type": "string"
     },
     "TargetError": {
@@ -229,7 +262,12 @@
         "citation.ambiguous",
         "path.unresolved",
         "path.ambiguous",
-        "quiet-term.unknown"
+        "quiet-term.unknown",
+        "quiet-name.unknown",
+        "generated.marker",
+        "generated.unknown",
+        "ref.superseded",
+        "generated.file"
       ]
     },
     "NotlinksProblem": {

@@ -964,6 +964,61 @@ pub fn definitions_in(
     out
 }
 
+/// 012 data-model.md `LocalLabel` (spec FR-020, research R5): a key that a document which is a
+/// register of no numbering writes in a defining shape, its own label.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LocalLabel {
+    /// The key as written at its first defining block.
+    pub key: String,
+    /// The key under the numbering's case rule ([`fold_key`]).
+    pub folded_key: String,
+    /// The line of that block's key.
+    pub line: u32,
+}
+
+/// 012 FR-020 (research R5): the local labels of numbering `n` in document `doc` (`content` is
+/// its normalized text), one per key under `n`'s case rule, at its first defining block, in
+/// source order. A defining shape is 006's default form of a block ([`block_form`]: a top-level
+/// non-header table row, a top-level list item, a heading of level 2–6; never an emphasis line),
+/// whatever `n`'s `forms` and `sections` (they restrict registers), whose rendered text starts
+/// with a key of `n` by 006's definition rule ([`defined_key`]). The caller decides where labels
+/// apply: only in a document that is a register of no numbering (spec FR-020). `bound(key, at)`
+/// says whether the defining key `key` at source offset `at` lies in a region a matching
+/// numbering binds: such a block is a citation there (FR-022) and defines no label (FR-020).
+pub fn local_labels(
+    n: &CompiledNumbering<'_>,
+    doc: &Document,
+    content: &str,
+    bound: impl Fn(&str, usize) -> bool,
+) -> Vec<LocalLabel> {
+    let mut lines: Option<LineIndex> = None;
+    let mut out: Vec<LocalLabel> = Vec::new();
+    for (bi, block) in doc.text_blocks.iter().enumerate() {
+        let Some(form) = block_form(block).filter(|f| *f != DefiningForm::EmphasisLine) else {
+            continue;
+        };
+        let Some((key, at)) = defined_key(&n.matcher, doc, bi, block, form) else {
+            continue;
+        };
+        if bound(&key, at) {
+            continue;
+        }
+        let folded_key = fold_key(&key, n.numbering.case);
+        if out.iter().any(|l| l.folded_key == folded_key) {
+            continue;
+        }
+        let line = lines
+            .get_or_insert_with(|| LineIndex::new(content))
+            .line(at);
+        out.push(LocalLabel {
+            key,
+            folded_key,
+            line,
+        });
+    }
+    out
+}
+
 /// 006 US6 (FR-054): the address that contains the definition of `key` in document `doc` (by
 /// any numbering it is a register of): the innermost anchored section containing the defining
 /// heading, row or item, or the file. `None` when `doc` defines no such key or has no ID. Used
@@ -1373,6 +1428,74 @@ mod tests {
         assert_eq!(
             Pattern::parse("x{2,3}").unwrap().to_regex(CaseRule::Exact),
             "x{2,3}"
+        );
+    }
+
+    /// 012 T026 (spec rows K4–K8, K17): the local labels of numbering `dec` of
+    /// `tests/fixtures/ab012-keys` in a document with `body`, as (key, line).
+    fn labels(body: &str) -> Vec<(String, u32)> {
+        let schema = crate::schema::parse_schema(include_str!(
+            "../../../tests/fixtures/ab012-keys/plumb.toml"
+        ))
+        .unwrap();
+        let mut c = crate::Corpus::new(schema);
+        let text = format!("---\nid: note-x\ntype: note\ntitle: X\n---\n# X\n\n{body}");
+        c.insert_file(crate::model::RelPath::new("notes/x.md").unwrap(), &text);
+        let parsed = c.parse();
+        let numberings = compile(&c.schema);
+        let dec = numberings
+            .iter()
+            .find(|n| n.numbering.name == "dec")
+            .unwrap();
+        local_labels(dec, &parsed.documents[0], &text, |_, _| false)
+            .into_iter()
+            .map(|l| (l.key, l.line))
+            .collect()
+    }
+
+    fn one(key: &str, line: u32) -> Vec<(String, u32)> {
+        vec![(key.to_string(), line)]
+    }
+
+    #[test]
+    fn k04_table_row_defines_a_label_the_header_does_not() {
+        assert_eq!(
+            labels("| Option | Summary |\n|---|---|\n| B3 | option C |\n"),
+            one("B3", 10)
+        );
+    }
+
+    #[test]
+    fn k05_header_row_is_no_defining_shape() {
+        assert_eq!(labels("| B1 | B2 |\n|----|----|\n"), []);
+    }
+
+    #[test]
+    fn k06_nested_list_item_is_no_defining_shape() {
+        assert_eq!(labels("- Steps\n  - B1. sub-step\n"), []);
+    }
+
+    #[test]
+    fn k07_emphasis_around_the_key_is_fine() {
+        assert_eq!(labels("- **B1.** Gather\n"), one("B1", 8));
+        assert_eq!(labels("- `B2` Keep\n"), one("B2", 8));
+        assert_eq!(labels("## B3 — Session\n"), one("B3", 8));
+    }
+
+    #[test]
+    fn k08_paragraph_and_emphasis_line_are_no_defining_shape() {
+        assert_eq!(labels("B1 is done.\n"), []);
+        assert_eq!(labels("*B1 · accepted*\n"), []);
+        assert_eq!(labels("> - B1. quoted\n"), []);
+    }
+
+    #[test]
+    fn k17_whole_tokens_and_first_block_per_key() {
+        assert_eq!(labels("- B12. Gather\n"), one("B12", 8));
+        assert_eq!(labels("- B1x. Gather\n"), []);
+        assert_eq!(
+            labels("- B1. One\n- B1. Again\n- B2. Two\n"),
+            vec![("B1".to_string(), 8), ("B2".to_string(), 10)]
         );
     }
 }

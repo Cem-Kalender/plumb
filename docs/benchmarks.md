@@ -1040,6 +1040,146 @@ JSON). The same method with the 0.1.8 binary (median of 15, load 3.6–4.9) for 
 
 Result: **pass**. Every command is within its budget and within run-to-run noise of 0.1.8.
 
+## 0.1.10 gaps (012)
+
+### T048 — Polish: gungraun cases and wall clock (2026-12-09)
+
+**No new gungraun cases.** The cases planned for 012 (`anchor_2000_titles`, `anchor_2000_whole`,
+`anchor_2000_hub`, `mentions_full_local_keys`, `paths_other_candidates`, `validate_superseded`)
+were dropped with the slim merge gate of 2026-12-09 (below): the gate's `anchor` case runs the
+012 anchor code, and the other paths are corpus-class commands with a wide margin, measured here
+by wall clock.
+
+**Wall clock.** Release binaries at 2,000 files on disk: 0.1.9 (main at c1d5710, `base`) and
+this branch (`head`), alternated in every round (the order reversed every other round). There
+were 15 rounds after a dropped warm-up. Each cell gives the median and the minimum in
+parentheses. A command that writes runs on a fresh APFS clone each time, and the copy is not
+timed. Apple M5 Pro, 18 cores, rustc 1.100.0, load average 7–10 from other work on the machine:
+`plumb validate`, 80 ms at load 4 in 011's T027, took 168–171 ms here. Corpora:
+
+- `wm`: `plumb-fixtures generate --seed 1 --files 2000 --mentions` (locked).
+- The corpora built for the dropped gungraun cases, written to disk: `titles`, `whole`, `hub`,
+  `local_keys`, `other_candidates` and `superseded`.
+
+Arguments:
+
+- `anchor`: `rule-access-access-0293 'Retention window'` on `wm` with the heading appended, and
+  `rule-harbour-clearance-2000 'Harbour clearance window'` on the harbour corpora.
+- `notlink` and `link`: the first line of `mentions --review`.
+- `rename-id`: of that rule.
+- `adopt rule 'rules/raw-*.md'`: 50 files without frontmatter.
+- `init`: on a copy without `plumb.toml`.
+- `notlink --prune`: after one record.
+- `mentions --apply`: 200 accepts as `see-also`, including the per-file durable flush, which
+  006 FR-063 excludes from the budget.
+- The hooks: an edit of `rules/access-tax-0331.md` after the lock.
+
+0.1.9 has no `--dry-run` and rejects `replaces`, so those rows have no `base`.
+
+The four `anchor` cases, measured again on their own with the three variants alternated (15
+rounds, load average 7–8):
+
+| Command | \|A\| | base | head | head `--dry-run` | Budget |
+|---------|-----:|------|------|------------------|--------|
+| `anchor` (`anchor_2000`'s case) | 2 | 175.9 ms (153.5) | 180.6 ms (158.2) | 173.0 ms (157.1) | 200 ms |
+| `anchor` (`anchor_2000_titles`'s case) | 200 | 176.7 ms (149.0) | 206.0 ms (189.0) | 193.0 ms (185.6) | 200 ms |
+| `anchor` (`anchor_2000_whole`'s case) | 2,000 | 179.6 ms (145.6) | 343.0 ms (321.9) | 328.3 ms (304.1) | 2 s |
+| `anchor` (`anchor_2000_hub`'s case) | 2,000 | 178.3 ms (155.3) | 503.0 ms (472.0) | 498.7 ms (453.1) | 2 s |
+
+Every command of FR-062 (15 alternated rounds, load average 9–10):
+
+| Command | Class | base | head | Budget |
+|---------|-------|------|------|--------|
+| `notlink <from> <to>` | single-file | 173.2 ms (104.4) | 173.1 ms (109.3) | 200 ms |
+| `link` | single-file | 177.5 ms (156.1) | 184.7 ms (159.0) | 200 ms |
+| `new rule --title …` | single-file | 118.9 ms (103.7) | 120.2 ms (102.8) | 200 ms |
+| `impact rule-access-access-0293` | single-file | 169.0 ms (128.9) | 178.9 ms (142.6) | 200 ms |
+| `requirements rule-access-access-0293` | single-file | 106.3 ms (98.3) | 106.5 ms (96.4) | 200 ms |
+| `impact` of a superseded target (`superseded`, rerun) | single-file | — | 125.8 ms (116.2) | 200 ms |
+| `requirements` of a source with `ref.superseded` (`superseded`, rerun) | single-file | — | 100.0 ms (96.0) | 200 ms |
+| `related rule-access-access-0293` | single-file | 256.0 ms (210.4) | 311.8 ms (204.8) | 200 ms |
+| `hook claude post-edit` | single-file | 205.3 ms (127.5) | 200.1 ms (144.1) | 200 ms |
+| `rename-id` | corpus | 277.2 ms (217.7) | 260.1 ms (201.6) | 2 s |
+| `adopt` (50 files) | corpus | 286.3 ms (256.4) | 287.8 ms (262.5) | 2 s |
+| `plugin` | corpus | 37.2 ms (26.0) | 38.6 ms (26.5) | 2 s |
+| `guide` | corpus | 11.1 ms (8.8) | 10.9 ms (9.7) | 2 s |
+| `init` | corpus | 77.0 ms (61.9) | 75.6 ms (64.2) | 2 s |
+| `notlink --prune` | corpus | 196.0 ms (175.4) | 189.4 ms (166.8) | 2 s |
+| `mentions` | corpus | 238.7 ms (173.7) | 243.3 ms (173.8) | 2 s |
+| `mentions --all` | corpus | 197.1 ms (170.9) | 194.2 ms (173.9) | 2 s |
+| `mentions --review` | corpus | 190.4 ms (161.1) | 200.8 ms (161.8) | 2 s |
+| `mentions --apply` (200 accepts, flush included) | corpus | 678.3 ms (620.4) | 703.0 ms (597.6) | 2 s |
+| `mentions --all` (`local_keys` corpus) | corpus | 215.8 ms (159.3) | 214.8 ms (150.0) | 2 s |
+| `mentions --all` (`other_candidates` corpus) | corpus | 205.6 ms (160.3) | 228.0 ms (156.5) | 2 s |
+| `validate` | corpus | 168.0 ms (132.9) | 171.4 ms (142.5) | 2 s |
+| `validate` (`superseded` corpus, 500 `replaces` references) | corpus | — | 191.9 ms (165.2) | 2 s |
+| `check` | corpus | 215.6 ms (147.6) | 214.3 ms (154.6) | 2 s |
+| `status` | corpus | 233.9 ms (188.4) | 241.5 ms (195.7) | 2 s |
+| `lock` | corpus | 200.1 ms (156.1) | 222.2 ms (151.0) | 2 s |
+| `--format json graph` | corpus | 173.6 ms (130.7) | 179.1 ms (137.3) | 2 s |
+| `sections` | corpus | 253.0 ms (208.3) | 260.9 ms (219.2) | 2 s |
+| `related --all` | corpus | 367.1 ms (321.2) | 361.7 ms (327.6) | 2 s |
+| `hook claude stop` | corpus | 177.3 ms (143.1) | 178.2 ms (148.2) | 2 s |
+| `view` | corpus | 711.2 ms (654.8) | 707.5 ms (626.4) | 2 s (004 FR-035) |
+
+A second alternated run of the single-file commands at the same load gave `related <id>` 269.7
+ms (190.7) base and 283.9 ms (186.7) head, and the post-edit hook 223.2 ms (126.9) base and 180.2
+ms (135.4) head. In fixed order (one command after another, not alternated), `anchor --dry-run`
+showed about 50 ms more than `anchor` on this machine; alternated, the two take the same time.
+That difference was a position artifact.
+
+Results:
+
+- **Corpus class: pass.** Every corpus command is far within 2 s. The whole-corpus `anchor`
+  cases take 343 ms and 503 ms: the report scans every document twice.
+- **Single-file class at load 7–10.** Head equals base within noise for every command except
+  `anchor` at the 10% bound, which costs the report:
+  - `anchor` with |A| = 200: about +30 ms in the median and +40 ms in the minimum (189 ms;
+    `--dry-run` 186 ms). The minimum is under 200 ms; the median is at the budget at this load
+    (FR-009 estimated about +43 ms, about 180 ms at the bound).
+  - `anchor` with a small A: base's time (+5 ms).
+  - `related <id>` and the post-edit hook: base's times. They are near or over 200 ms at load
+    9–10 in both releases (011 measured them at 167 ms and 140 ms at load 4).
+- No new cost appears where the 012 features are not used.
+
+**The gate's `anchor` case (instruction counts).** `anchor files_200` (the `--mentions` corpus at
+200 files, |A| = 5: the anchored file and the four documents that mention it) now includes the
+mention report. CI (x86-64) on the PR head 644fe04 measured 239,484,936 → 261,697,179 `ir`
+(+9.28%), over the 3% limit; every other case was within 3%. The report scanned each document
+that the inbound search found a second time. It now reuses those scans and reads the anchored
+document's nodes from a range of the graph index (c2a92a5; results unchanged). Measured on arm64
+(Docker, Valgrind 3.22, gungraun 0.20, bench builds without LTO and with 16 codegen units, as in
+CI):
+
+| `anchor files_200` | `ir` | vs main |
+|--------------------|-----:|--------:|
+| main c4c161f | 243,730,535 | |
+| 012 at 644fe04 | 264,092,516 | +8.35% |
+| 012 with c2a92a5 | 259,416,325 | +6.44% |
+
+The remaining +15.7 M, measured by returning early at each step in a scratch build:
+
+- 2.1 M (0.9%) outside the report: 012's other work in `anchor`, mainly validation (run twice)
+  and reading `plumb.notlinks`. The other gate cases moved +0.1% to +0.8%.
+- 5.4 M: two mention-index builds, before and after the write. The report compares the two
+  states, and each needs its own index.
+- 6.6 M: the inbound search on both sides. It runs the prefilter over the 200 documents and
+  reads the anchored document's nodes (about 1.4 M). It also scans the four documents that
+  pass the prefilter, once per side (about 5.2 M).
+- 1.5 M: the anchored file scanned on both sides, plus classifying A's occurrences.
+- 0.1 M: the diff.
+
+What remains is work that research R2 defines: two index builds and one scan of each document
+of A per side. The scanner costs about 400 instructions per byte of text here. So the case
+stays above 3% unless the index build or the scanner itself gets faster.
+
+**Accepted by the owner (2026-12-10).** On the CI runner (x86-64, run 48504288325) the case
+measured 239,484,936 → 256,252,609 `ir` (+7.00%), over the 3% limit, with every other case
+within +0.8%. The owner accepted the increase as the cost of the specified report (wall clock:
+`anchor` with a small A about +5 ms, within the 200 ms budget). PR #15 was merged with this one
+gate failure; the push to `main` stores the new baseline, against which later pull requests are
+compared.
+
 ## The merge gate since 2026-12-09
 
 Replaces the gate of T115–T117 and every later "new gungraun case" note above: the old gate

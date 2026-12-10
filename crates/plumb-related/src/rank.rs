@@ -146,6 +146,11 @@ pub struct Candidate {
     #[serde(skip)]
     #[cfg_attr(feature = "json-schema", schemars(skip))]
     pub anchor_hint: Option<String>,
+    /// 012 FR-045: `true` when the segment is in a generated file (`[corpus] generated`): plumb
+    /// never writes there, so it has no `anchor_command`; change the generator's source instead.
+    /// Absent otherwise.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub generated: bool,
 }
 
 /// data-model.md `RelatedEntry`.
@@ -638,6 +643,7 @@ impl Candidate {
             anchor_command: s.anchor_command.clone(),
             anchor_name_required: s.anchor_name_required,
             anchor_hint: s.anchor_hint.clone(),
+            generated: s.generated,
         }
     }
 }

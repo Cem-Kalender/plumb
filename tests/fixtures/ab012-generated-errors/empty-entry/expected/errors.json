@@ -1,0 +1,12 @@
+[
+  {
+    "kind": "schema",
+    "path": "plumb.toml",
+    "line": null,
+    "key": "corpus.generated",
+    "code": "invalid-value",
+    "message": "must not contain an empty entry: list globs of generated files",
+    "cwd": null,
+    "resolved": null
+  }
+]

@@ -2,6 +2,10 @@
 //! contracts/cli.md): the core plans the one marker line, the CLI applies it (`fs::apply_plan`,
 //! which keeps the file's line endings).
 //!
+//! 012 (FR-004–FR-007): the result carries the mention changes of the write; `--dry-run` plans,
+//! validates and reports without writing; `plumb.notlinks` is read as an advisory reader (a
+//! malformed line makes the result incomplete, the exit code unchanged).
+//!
 //! Exit codes: 0 anchored or already anchored, 1 refused, 3 schema errors, 5 input errors or a
 //! write failure.
 
@@ -16,7 +20,7 @@ use crate::fs::apply_plan;
 use crate::{Env, load, located_input_errors, render, resolve_root};
 
 pub fn run(cli: &Cli, env: &Env<'_>, req: &AnchorRequest<'_>, out: &mut dyn Write) -> i32 {
-    let corpus = match load(cli, env, out) {
+    let mut corpus = match load(cli, env, out) {
         Ok(c) => c,
         Err(code) => return code,
     };
@@ -24,12 +28,15 @@ pub fn run(cli: &Cli, env: &Env<'_>, req: &AnchorRequest<'_>, out: &mut dyn Writ
         Ok(r) => r,
         Err(_) => unreachable!("load resolved the root"),
     };
+    // 012 FR-007: an advisory reader of `plumb.notlinks` (006 FR-025 (b)).
+    crate::fs::load_notlinks(&root, &mut corpus, false);
     let run = anchor(&corpus, req);
     let mut errors = located_input_errors(cli, env, &run.errors, None);
     let mut complete = run.complete;
     let mut result = run.result.clone();
     if errors.is_empty()
         && result.refused.is_none()
+        && !req.dry_run
         && !run.plan.is_empty()
         && let Err(failure) = apply_plan(&root, &run.plan)
     {

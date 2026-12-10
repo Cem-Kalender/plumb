@@ -41,16 +41,26 @@ pub fn parse_schema(text: &str) -> Result<Schema, Vec<SchemaError>> {
     let mut schema = cx.schema(&table);
     if cx.errors.is_empty() {
         schema.drafts = draft_lines(text, std::mem::take(&mut cx.drafts));
-        // 011 research R5: the `quiet_terms` key's line, only when the list is non-empty.
-        if !schema.mentions.quiet_terms.is_empty() {
+        // 011 research R5: the `quiet_terms` key's line, only when the list is non-empty; 012:
+        // the same for `quiet_names` and `[corpus] generated`.
+        if !schema.mentions.quiet_terms.is_empty()
+            || !schema.mentions.quiet_names.is_empty()
+            || !schema.corpus.generated.is_empty()
+        {
             let lines = crate::parse::lines::LineIndex::new(text);
             let spanned = toml::de::DeTable::parse(text).ok();
-            schema.mentions.quiet_terms_line = key_line(
-                spanned.as_ref(),
-                &lines,
-                &["mentions".to_string()],
-                "quiet_terms",
-            );
+            let line = |table: &str, key: &str| {
+                key_line(spanned.as_ref(), &lines, &[table.to_string()], key)
+            };
+            if !schema.mentions.quiet_terms.is_empty() {
+                schema.mentions.quiet_terms_line = line("mentions", "quiet_terms");
+            }
+            if !schema.mentions.quiet_names.is_empty() {
+                schema.mentions.quiet_names_line = line("mentions", "quiet_names");
+            }
+            if !schema.corpus.generated.is_empty() {
+                schema.corpus.generated_line = line("corpus", "generated");
+            }
         }
         Ok(schema)
     } else {
@@ -373,15 +383,19 @@ impl Cx {
             None => CorpusDef {
                 include: vec!["**/*.md".to_string()],
                 exclude: vec![],
+                generated: vec![],
+                generated_line: 0,
             },
             Some(t) => {
-                self.unknown_keys("corpus", t, &["include", "exclude", "draft"]);
+                self.unknown_keys("corpus", t, &["include", "exclude", "generated", "draft"]);
                 self.draft("corpus", t, &["corpus"]);
                 CorpusDef {
                     include: self
                         .string_list("corpus", t, "include")
                         .unwrap_or_else(|| vec!["**/*.md".to_string()]),
                     exclude: self.string_list("corpus", t, "exclude").unwrap_or_default(),
+                    generated: self.generated(t),
+                    generated_line: 0,
                 }
             }
         };
@@ -743,6 +757,7 @@ impl Cx {
                 "code_spans",
                 "unresolved_paths",
                 "quiet_terms",
+                "quiet_names",
             ],
         );
         let ref_type = |cx: &mut Cx, key: &str| -> Option<String> {
@@ -818,7 +833,113 @@ impl Cx {
             unresolved_paths: self.unresolved_paths(t),
             quiet_terms: self.quiet_terms(t),
             quiet_terms_line: 0,
+            quiet_names: self.quiet_names(t),
+            quiet_names_line: 0,
         }
+    }
+
+    /// 012 `[mentions] quiet_names` (FR-012; data-model.md `MentionsConfig.quiet_names`): a list
+    /// of strings (`invalid-value`), each non-empty after whitespace collapsing
+    /// (`invalid-value`), no two byte-equal (`duplicate-quiet-name`), and only with a `names`
+    /// entry, a field or `{ headings = true }` (`quiet-names-without-names`). Whether an item
+    /// carries each entry is a validation finding (`quiet-name.unknown`): the schema is checked
+    /// before documents are read.
+    fn quiet_names(&mut self, t: &Table) -> Vec<String> {
+        const KEY: &str = "mentions.quiet_names";
+        let Some(value) = t.get("quiet_names") else {
+            return Vec::new();
+        };
+        let entries: Option<Vec<String>> = match value {
+            Value::Array(items) => items
+                .iter()
+                .map(|v| v.as_str().map(str::to_string))
+                .collect(),
+            _ => None,
+        };
+        let Some(entries) = entries else {
+            self.err(
+                KEY,
+                "invalid-value",
+                "must be a list of strings, the carried name values whose mentions are not reported",
+            );
+            return Vec::new();
+        };
+        // A `names` value that is not a list has its own error; an empty list or no key names
+        // nothing.
+        let no_names = match t.get("names") {
+            None => true,
+            Some(Value::Array(a)) => a.is_empty(),
+            Some(_) => false,
+        };
+        if no_names {
+            self.err(
+                KEY,
+                "quiet-names-without-names",
+                "quiet names need name mentions: list a name field or `{ headings = true }` in `names` of [mentions]",
+            );
+        }
+        let mut seen = BTreeSet::new();
+        for e in &entries {
+            if e.split_whitespace().next().is_none() {
+                self.err(
+                    KEY,
+                    "invalid-value",
+                    "must not contain an entry that is empty after whitespace collapsing: list carried name values only",
+                );
+            } else if !seen.insert(e.as_str()) {
+                self.err(
+                    KEY,
+                    "duplicate-quiet-name",
+                    format!("name `{e}` is listed more than once"),
+                );
+            }
+        }
+        entries
+    }
+
+    /// 012 `[corpus] generated` (FR-040; data-model.md `CorpusDef.generated`): a list of strings
+    /// (`invalid-value`), each a non-empty, well-formed glob in `[corpus]` syntax
+    /// (`invalid-value`), no two byte-equal (`duplicate-generated`). Whether a glob matches a
+    /// corpus file is a validation finding (`generated.unknown`).
+    fn generated(&mut self, t: &Table) -> Vec<String> {
+        const KEY: &str = "corpus.generated";
+        let Some(value) = t.get("generated") else {
+            return Vec::new();
+        };
+        let entries: Option<Vec<String>> = match value {
+            Value::Array(items) => items
+                .iter()
+                .map(|v| v.as_str().map(str::to_string))
+                .collect(),
+            _ => None,
+        };
+        let Some(entries) = entries else {
+            self.err(
+                KEY,
+                "invalid-value",
+                "must be a list of strings, globs of the generated files (read, never written by plumb)",
+            );
+            return Vec::new();
+        };
+        let mut seen = BTreeSet::new();
+        for e in &entries {
+            if e.trim().is_empty() {
+                self.err(
+                    KEY,
+                    "invalid-value",
+                    "must not contain an empty entry: list globs of generated files",
+                );
+            } else if let Err(err) = globset::GlobBuilder::new(e).literal_separator(true).build() {
+                self.err(KEY, "invalid-value", format!("invalid glob `{e}`: {err}"));
+            } else if !seen.insert(e.as_str()) {
+                self.err(
+                    KEY,
+                    "duplicate-generated",
+                    format!("glob `{e}` is listed more than once"),
+                );
+            }
+        }
+        entries
     }
 
     /// 011 `[mentions] quiet_terms` (FR-024, research R5; contracts/cli.md): a list of strings
@@ -1749,7 +1870,11 @@ impl Cx {
                 self.err(key, "invalid-value", "must be a table");
                 continue;
             };
-            self.unknown_keys(&key, t, &["description", "class", "allow_cycles", "draft"]);
+            self.unknown_keys(
+                &key,
+                t,
+                &["description", "class", "allow_cycles", "replaces", "draft"],
+            );
             self.draft(&key, t, &["ref_types", name]);
             let description = self.string(&key, t, "description", true);
             let class = match self.string(&key, t, "class", true).as_deref() {
@@ -1766,6 +1891,8 @@ impl Cx {
                 None => None,
             };
             let allow_cycles = self.bool(&key, t, "allow_cycles", false);
+            // 012 FR-050: `replaces` (boolean; any other value `invalid-value`).
+            let replaces = self.bool(&key, t, "replaces", false);
             if let (Some(description), Some(class)) = (description, class) {
                 out.insert(
                     name.clone(),
@@ -1774,6 +1901,7 @@ impl Cx {
                         description,
                         class,
                         allow_cycles,
+                        replaces,
                     },
                 );
             }
@@ -1914,6 +2042,158 @@ mod tests {
         assert_eq!(s.constraints[1].selector, Selector::Class(RefClass::Hard));
         assert_eq!(s.terms.as_ref().unwrap().field, "defines");
         assert!(s.is_reserved_field("defines"));
+    }
+
+    /// The schema errors of the example schema with `corpus` text after `[corpus]` and
+    /// `mentions` appended as a `[mentions]` table (`None`: none), as (key, code).
+    fn errors_012(corpus: &str, mentions: Option<&str>, ref_type: &str) -> Vec<(String, String)> {
+        let mut text = EXAMPLE
+            .replacen("[corpus]\n", &format!("[corpus]\n{corpus}"), 1)
+            .replacen(
+                "[ref_types.see-also]\n",
+                &format!("[ref_types.see-also]\n{ref_type}"),
+                1,
+            );
+        if let Some(m) = mentions {
+            text.push_str(&format!("\n[mentions]\n{m}"));
+        }
+        match parse_schema(&text) {
+            Ok(_) => Vec::new(),
+            Err(e) => e.into_iter().map(|e| (e.key, e.code.to_string())).collect(),
+        }
+    }
+
+    /// 012 T007: `[corpus] generated` (FR-040, row G12), `[mentions] quiet_names` (FR-012, rows
+    /// H15, H16, H18) and `[ref_types.<name>] replaces` (FR-050, row S12) parse with their
+    /// lines, and every malformed value is its schema error.
+    #[test]
+    fn keys_012_parse_and_their_errors() {
+        let ok = |corpus: &str, mentions: Option<&str>, rt: &str| {
+            assert_eq!(
+                errors_012(corpus, mentions, rt),
+                Vec::new(),
+                "{corpus} {mentions:?} {rt}"
+            );
+        };
+        let err = |corpus: &str, mentions: Option<&str>, rt: &str, key: &str, code: &str| {
+            assert_eq!(
+                errors_012(corpus, mentions, rt),
+                vec![(key.to_string(), code.to_string())],
+                "{corpus} {mentions:?} {rt}"
+            );
+        };
+        // Parsed, with the key lines.
+        let text = EXAMPLE.replacen("[corpus]\n", "[corpus]\ngenerated = [\"api/**\"]\n", 1)
+            + "\n[mentions]\nnames = [{ headings = true }]\nquiet_names = [\"Layout\", \"Scope\"]\n";
+        let text = text.replace(
+            "[ref_types.see-also]\n",
+            "[ref_types.see-also]\nreplaces = true\n",
+        );
+        let s = parse_schema(&text).unwrap();
+        assert_eq!(s.corpus.generated, ["api/**"]);
+        assert_eq!(s.corpus.generated_line, 4);
+        assert_eq!(s.mentions.quiet_names, ["Layout", "Scope"]);
+        let line = |needle: &str| text.lines().position(|l| l.starts_with(needle)).unwrap() + 1;
+        assert_eq!(s.mentions.quiet_names_line as usize, line("quiet_names"));
+        assert!(s.ref_types["see-also"].replaces);
+        assert!(!s.ref_types["requires"].replaces);
+        let plain = parse_schema(EXAMPLE).unwrap();
+        assert!(plain.corpus.generated.is_empty() && plain.corpus.generated_line == 0);
+        assert!(plain.mentions.quiet_names.is_empty() && plain.mentions.quiet_names_line == 0);
+        // G12.
+        ok("generated = []\n", None, "");
+        for bad in ["\"api/**\"", "[\"\"]", "[\"api/[\"]", "[1]", "[\"  \"]"] {
+            err(
+                &format!("generated = {bad}\n"),
+                None,
+                "",
+                "corpus.generated",
+                "invalid-value",
+            );
+        }
+        err(
+            "generated = [\"api/**\", \"api/**\"]\n",
+            None,
+            "",
+            "corpus.generated",
+            "duplicate-generated",
+        );
+        // H15: no `names` entry.
+        for m in [
+            "quiet_names = [\"Layout\"]\n",
+            "names = []\nquiet_names = [\"Layout\"]\n",
+        ] {
+            err(
+                "",
+                Some(m),
+                "",
+                "mentions.quiet_names",
+                "quiet-names-without-names",
+            );
+        }
+        ok(
+            "",
+            Some("names = [\"title\"]\nquiet_names = [\"Layout\"]\n"),
+            "",
+        );
+        ok(
+            "",
+            Some("names = [{ headings = true }]\nquiet_names = []\n"),
+            "",
+        );
+        // H16.
+        err(
+            "",
+            Some("names = [{ headings = true }]\nquiet_names = [\"Layout\", \"Layout\"]\n"),
+            "",
+            "mentions.quiet_names",
+            "duplicate-quiet-name",
+        );
+        // Byte-equal only: another case is another entry.
+        ok(
+            "",
+            Some("names = [{ headings = true }]\nquiet_names = [\"Layout\", \"layout\"]\n"),
+            "",
+        );
+        // H18.
+        for bad in ["\"Layout\"", "[1]", "[\"\"]", "[\"  \"]"] {
+            err(
+                "",
+                Some(&format!(
+                    "names = [{{ headings = true }}]\nquiet_names = {bad}\n"
+                )),
+                "",
+                "mentions.quiet_names",
+                "invalid-value",
+            );
+        }
+        // S12.
+        err(
+            "",
+            None,
+            "replaces = \"yes\"\n",
+            "ref_types.see-also.replaces",
+            "invalid-value",
+        );
+        ok("", None, "replaces = false\n");
+    }
+
+    /// 012 T007: `Corpus::is_generated` matches `[corpus]` globs (`*` does not cross `/`).
+    #[test]
+    fn corpus_is_generated() {
+        let text = EXAMPLE.replacen(
+            "[corpus]\n",
+            "[corpus]\ngenerated = [\"api/*.md\", \"AGENTS.md\", \"drafts/*.md\"]\n",
+            1,
+        );
+        let c = crate::Corpus::new(parse_schema(&text).unwrap());
+        let gen_ = |p: &str| c.is_generated(&crate::model::RelPath::new(p).unwrap());
+        assert!(gen_("api/orders.md") && gen_("AGENTS.md"));
+        // US5 review nit 7: only a corpus path is generated (`drafts/**` is excluded).
+        assert!(!gen_("drafts/a.md"));
+        assert!(!gen_("api/v1/orders.md") && !gen_("notes/AGENTS.md") && !gen_("notes/a.md"));
+        let none = crate::Corpus::new(parse_schema(EXAMPLE).unwrap());
+        assert!(!none.is_generated(&crate::model::RelPath::new("api/orders.md").unwrap()));
     }
 
     #[test]

@@ -891,6 +891,8 @@ mod tests {
         CorpusPatterns::compile(&plumb_core::schema::CorpusDef {
             include: vec!["**".into()],
             exclude: patterns.iter().map(|s| s.to_string()).collect(),
+            generated: vec![],
+            generated_line: 0,
         })
         .unwrap()
     }

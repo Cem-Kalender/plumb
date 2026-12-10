@@ -1,5 +1,164 @@
 # Changelog
 
+## 0.1.10 — spec 012: gaps from the 0.1.9 trial
+
+Six gaps found by a trial of 0.1.9 on a real knowledge base, each closed by one general rule
+stated on structure (no word lists, any language).
+
+- **Anchoring keeps every decision and reports what it changes**
+  ([docs/mentions.md](docs/mentions.md#not-a-link-plumbnotlinks)). A not-a-link record of
+  `plumb.notlinks` now **applies by containment**: to every occurrence with its `text` whose
+  mentioning item `from` contains (the document, or a section or entry inside it) and whose
+  mentioned item `to` contains (for an undefined citation or unresolved path, `to` must be equal).
+  So a decision survives `plumb anchor`, an anchor written by hand, `rename-id` and merges;
+  `plumb anchor` writes no record. A record is used when it dismisses at least one current
+  occurrence; `unused_notlinks` and `notlink --prune` follow that. `plumb notlink <from> <to>
+  --text <x>` accepts a `from` whose sections hold the occurrences (same refusal codes and order;
+  `--review` and `--apply` keep exact keys). `plumb anchor` (CLI and MCP) now returns
+  `mention_changes`: every element of `plumb mentions --all` (apart from `common_terms` and
+  `common_names`) that the write adds, removes or changes, plus `counts`, where a change only in
+  the mentioning item and its commands counts as `moved`. The text prints a count line (always,
+  `Mention changes: 0 added, 0 removed, 0 changed` for an existing anchor), grouped `added:`
+  lines and one `removed:`/`changed:` line per element. New `--dry-run` (MCP `dry_run: true`)
+  plans, validates and reports exactly as the write would and writes nothing (`created: false`,
+  `dry_run: true`). New `already_anchored` (always present) is `true` when the heading already had
+  its anchor. `anchor` reads `plumb.notlinks` as an advisory reader: a malformed line gives
+  `complete: false` and a `notlinks_problems` entry, with the exit code and the write unchanged.
+  A reference marker written under an unanchored heading (`anchor.required`) counts once the
+  heading is anchored, and the report shows its occurrence turning `linked`. The `discover`
+  skill says to read `mention_changes` or run `--dry-run` first, and to reject a whole document
+  pair with document addresses.
+- **Section titles cannot flood the corpus with name mentions**
+  ([docs/mentions.md](docs/mentions.md#common-names)). With `{ headings = true }`, an anchored
+  section's title is a name only when no other level-2 to level-6 heading of a document with a
+  usable ID has the same title (compared under the entry's `case`). A shared title is no name: no
+  mention and no `ambiguous_names` entry. This replaces 008 rows H4 and H5 ("Archive rules",
+  "Exceptions": were ambiguous names, now nothing). A name (a field value or a title) is
+  **common** when D² > N (D: documents with an open mention of it, N: scanned documents), the rule
+  0.1.9 applies to terms. `plumb mentions` lists each in `common_names` (`name`, `field` or
+  `#heading`, `names`, `documents`, `scanned`, `mentions`), and the text prints the
+  `quiet_names = [...]` line to paste. Advisory only. The new optional `[mentions] quiet_names`
+  makes a name value produce no mention in any status, and it is never common. Quietness is per
+  value and carrying source: a quiet case-`ignore` title does not quiet an exact `code` with the
+  same spelling. A quiet value still competes in the scan and consumes its text, so nothing
+  shorter inside it is reported; it stays a name for ambiguity and 008's resolution. Schema errors
+  (exit 3): `invalid-value`, `quiet-names-without-names`, `duplicate-quiet-name`. An entry that no
+  item carries is the new finding `quiet-name.unknown` at the `quiet_names` line of `plumb.toml`,
+  with the closest carried value as its suggestion. With headings on, `plumb anchor` adds
+  `title_name`: the title, `carries_name`, `headings`, and for a name its `documents`, `scanned`
+  and `common` after the write (exact over the report's affected documents), with `quiet_names`
+  when it is common. `plumb guide` states the title rule and lists `quiet_names`.
+- **A document's own key labels are not citations**
+  ([docs/mentions.md](docs/mentions.md#numberings)). In a document that is a register of no
+  numbering, a key K is a **local label** when one of the document's blocks of a defining shape (a
+  top-level table row other than the header, a top-level list item, a level-2 to level-6 heading)
+  starts with it. This uses 006's definition rule; the numbering's `forms` and `sections` do not
+  apply here. Every occurrence of K in that document is then no citation: no key mention, no
+  undefined citation, no ambiguous key, and so no `citation.undefined` or `citation.ambiguous`
+  finding. The same rule holds in validation, `status`, the hooks, `impact`, `requirements`,
+  `related` and `view`. **`binds` wins**: inside a region that a matching numbering binds, a key is
+  a citation by the binding rule, and a defining block there makes no label for the rest of the
+  document either. A trace matrix that cites the register row by row is fixed with `binds =
+  ["doc:<id>"]`. `plumb mentions` lists the labels that change a result in `local_keys` (`path`,
+  `document`, `key`, `line`, `numberings`, `occurrences`); the text adds a line on how to cite the
+  register instead.
+- **Paths with several readings, markers that choose**
+  ([docs/mentions.md](docs/mentions.md#path-resolution)). No path changes its target: the
+  nearest-ranked candidate is still the mention. When other readings name other files, the mention
+  lists them in the advisory `other_candidates` (`{ path, address }`, sorted by path). This
+  appears in every listing mode and over MCP, in the `--review` line of its key (the union over
+  its locations), and as one text line per candidate under the mention, also in the post-edit
+  hook. That line names the file and the marker that selects it. Status, counts, findings,
+  `--apply`, `lock` and exit codes are unchanged. A mention marker in the path's block that names
+  a **suffix match** now selects it: a corpus file with a usable ID whose path ends with the
+  written path's components. The occurrence becomes a marked mention, also when no reading names
+  any file, so the path is no longer unresolved. A marker naming a candidate keeps priority, as
+  0.1.9 did. A plumb comment after a table row's last cell, on the row's line, belongs to that row:
+  0.1.9 dropped it silently. A mention marker in a block with paths that names no candidate and no
+  suffix match, and covers nothing, is an unused marker with the new reason `not-a-candidate` and
+  its `paths`. Such markers are listed in every listing mode (not only `--all`) and by the
+  post-edit hook. This replaces 008 rows P17 and U10 (their markers now get this reason; U10's
+  path stays unresolved). `mentions --help` says how to write a path: `/` from the corpus root,
+  `./` from the file, or a marker naming the meant file. `plumb guide` says the same where it
+  has path sections (with `unresolved_paths = "finding"` or `path_roots`).
+- **Generated files are read, never written** ([docs/mentions.md](docs/mentions.md)). The new
+  optional `[corpus] generated = ["<glob>", ...]` declares generated files. They are read as
+  every corpus file: IDs, definitions, references and mentions count. plumb never writes into one.
+  The new refusal `generated.file` (exit 1, nothing written) covers `link` and `mentions --apply`
+  (`review.link-refused` with rule `generated.file`) when the edit touches one, `anchor` (also
+  `--dry-run`) for a heading in one, and `rename-id` when its plan touches one (all are listed;
+  regenerate first). It also covers `new` for such a path, `plugin` for an instruction file that
+  is generated, and `guide` when the file it would write is generated (0.1.9 overwrote any file
+  `--out` named; `guide` JSON gains `refused`). `adopt` skips a generated file with reason
+  `generated`. A plumb marker in a generated file is the new finding `generated.marker`: a
+  regeneration drops it, though its reference still counts. A `generated` entry that matches no
+  file is `generated.unknown` at the key's line. Schema errors (exit 3): `invalid-value`,
+  `duplicate-generated`. Outputs say it: a mention from a generated file has `generated: true`
+  (also in its review line and text). It offers only the notlink command: no `link_command` and
+  no `marker` (members omitted, no `link:` or `or mark …:` line, also in the post-edit hook),
+  no "if that file is meant" line for its other candidates, and `suggested_type: null` in its
+  review line. A segment of `related`/`sections` in one has `generated:
+  true` and no `anchor_command` or `anchor:` line. The post-edit hook starts with a line saying the
+  file is generated, and `plumb guide` lists the globs. `plumb init`'s `[corpus]` draft question
+  names the setting; plumb never sets it itself.
+- **Superseded items** ([docs/reference-types.md](docs/reference-types.md)). A reference type
+  with the new `replaces = true` (optional boolean; another value is `invalid-value`, exit 3)
+  states that its source replaces its target. A **superseded** node is the target, or anything
+  inside it. Its replacements are the sources, sorted. Only resolved references count: an
+  unknown target or a self-reference supersedes nothing, and there is no inference from words or
+  table columns. A hard reference to a superseded item is the new finding `ref.superseded`, naming
+  the replacements. It is not raised when the reference's own type replaces, when the source is
+  superseded, or when the source is, or is inside, a replacement (a node that merely contains one
+  is not exempt). Soft references are never findings. Its suggestion is the first replacement
+  that is not itself superseded and not in the referencing document, or none when no replacement
+  qualifies. No suggestion of any finding names a target that would be `ref.superseded`, and a
+  `plumb rename-id` suggestion is checked for every reference the command would rewrite.
+  `impact`, `requirements` and `graph` show `superseded_by` (results, entries and graph nodes),
+  and their text lines and the post-edit hook append "(superseded by …)". `graph`'s text counts
+  the superseded nodes, and when every finding is `ref.superseded` its incomplete line says that
+  every reference with a finding is in the graph. The example schema declares a commented
+  `[ref_types.supersedes]`, and `plumb guide` names the replacing types.
+- **JSON Schemas** (format 1, additive): `anchor` gains `mention_changes`, `already_anchored`,
+  `dry_run`, `title_name`, `notlinks_problems`; `mentions` gains `common_names`, `local_keys`,
+  `config.quiet_names`, `unused_markers[].paths`, `entries[].generated`,
+  `entries[].other_candidates`; review lines `generated` and `other_candidates`; segments
+  `generated`; `impact`, `requirements` and `graph` `superseded_by`; `guide` `refused`. New rule
+  codes `quiet-name.unknown`, `generated.marker`, `generated.unknown`, `ref.superseded`; refusal
+  `generated.file`; unused reason `not-a-candidate`; schema error codes
+  `quiet-names-without-names`, `duplicate-quiet-name`, `duplicate-generated`.
+- **Skills**: `discover` (anchoring keeps decisions, `--dry-run`, quiet a common title), `edit`
+  (never edit a generated file, `other_candidates`, `ref.superseded`) and `maintain`
+  (`quiet_names`, `generated`, `replaces`, `binds` for a trace matrix) name the new behaviour;
+  `relate` and `onboard` changed only for accuracy, with no net growth.
+- **Compatibility and upgrade effect**: exit codes are unchanged except where a new finding or
+  refusal applies. Output differs from 0.1.9's, apart from the version string, in these ways:
+  - A 0.1.9 record keyed on a document now also dismisses the occurrences with its text in that
+    document's sections. One whose `to` is a document also dismisses those naming its sections
+    and entries. They leave the unlinked lists.
+  - With `{ headings = true }`, titles that several headings share are no longer names, and their
+    ambiguous-name entries go.
+  - Occurrences of a document's own labels are no longer key mentions, undefined citations or
+    ambiguous keys. A record written for one becomes unused (`notlink --prune` removes it).
+  - Path mentions gain `other_candidates`, but no outcome changes.
+  - Table-row markers are read, a marker naming a suffix match selects it, and `not-a-candidate`
+    markers are listed by default.
+  - `anchor` gains its report.
+
+  Effect on `plumb related` (0.1.9 excludes a pair joined by an unlinked or marked mention, and
+  a dismissed one is no evidence):
+  - A mention that a record now dismisses by containment, that a shared title or `quiet_names`
+    removes, or that a local label removes no longer excludes its pair. The pair may now be
+    listed, ranked on its other evidence.
+  - A marker that selects a suffix match moves the excluded pair to the selected file.
+  - `other_candidates`, generated files and superseded items change no pair.
+
+  A schema without `quiet_names`, `generated` or `replaces` reads as before. plumb 0.1.9 and
+  earlier reject these keys as unknown, so upgrade every plumb that reads the repository before
+  adding them.
+- Generated hook and MCP commands carry `--expect-version 0.1.10`: after upgrading, run
+  `plumb plugin` (with your `--host` options) again and commit the result, and run
+  `plumb skill --install` again (`plumb skill --install --check` exits 1 until then).
+
 ## 0.1.9 — spec 011: follow-ups from the 0.1.8 trial
 
 Three fixes from a trial of 0.1.8 on a real knowledge base, each one general rule.

@@ -74,10 +74,24 @@ pub enum RuleCode {
     PathAmbiguous,
     /// 011 FR-024: a `[mentions] quiet_terms` entry that no document declares.
     QuietTermUnknown,
+    /// 012 FR-012: a `[mentions] quiet_names` entry that no item carries under any `names`
+    /// source's case rule.
+    QuietNameUnknown,
+    /// 012 FR-043: a plumb marker inside a file matched by `[corpus] generated`.
+    GeneratedMarker,
+    /// 012 FR-044: a `[corpus] generated` glob that matches no corpus file.
+    GeneratedUnknown,
+    /// 012 FR-052: a hard reference to a superseded node (the target of a resolved reference
+    /// whose type has `replaces = true`).
+    RefSuperseded,
+    /// 012 FR-042: a write into a generated file. A refusal code only (`Refusal.rule`,
+    /// `AnchorRefusal.rule`, the review line refusal, the plugin batch and `plumb guide`), never
+    /// a validation finding.
+    GeneratedFile,
 }
 
 impl RuleCode {
-    pub const ALL: [RuleCode; 51] = [
+    pub const ALL: [RuleCode; 56] = [
         RuleCode::FileEncoding,
         RuleCode::FrontmatterMissing,
         RuleCode::FrontmatterMalformed,
@@ -131,6 +145,12 @@ impl RuleCode {
         RuleCode::PathAmbiguous,
         // 011 US3.
         RuleCode::QuietTermUnknown,
+        // 012.
+        RuleCode::QuietNameUnknown,
+        RuleCode::GeneratedMarker,
+        RuleCode::GeneratedUnknown,
+        RuleCode::RefSuperseded,
+        RuleCode::GeneratedFile,
     ];
 
     /// The code as written in output, e.g. `ref.unknown-target`.
@@ -187,6 +207,11 @@ impl RuleCode {
             RuleCode::PathUnresolved => "path.unresolved",
             RuleCode::PathAmbiguous => "path.ambiguous",
             RuleCode::QuietTermUnknown => "quiet-term.unknown",
+            RuleCode::QuietNameUnknown => "quiet-name.unknown",
+            RuleCode::GeneratedMarker => "generated.marker",
+            RuleCode::GeneratedUnknown => "generated.unknown",
+            RuleCode::RefSuperseded => "ref.superseded",
+            RuleCode::GeneratedFile => "generated.file",
         }
     }
 

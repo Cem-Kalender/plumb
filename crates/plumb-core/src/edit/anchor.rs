@@ -50,6 +50,9 @@ pub struct AnchorRequest<'a> {
     pub line: Option<u32>,
     /// `--anchor`: the anchor to use as given (FR-005).
     pub anchor: Option<&'a str>,
+    /// 012 FR-005 `--dry-run`: plan, validate and report exactly as the write would; the plan
+    /// is returned but the result says nothing was written (`created: false`, `dry_run: true`).
+    pub dry_run: bool,
 }
 
 /// data-model.md `AnchorResult` (contracts/json.md `anchor`).
@@ -65,11 +68,58 @@ pub struct AnchorResult {
     /// The anchor marker's line (absent on refusal).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub line: Option<u32>,
-    /// `false` when the heading was already anchored (nothing written) or on refusal.
+    /// `false` when the heading was already anchored (nothing written), on refusal, or with
+    /// `--dry-run` (012 FR-005).
     pub created: bool,
+    /// 012 FR-006 (review 012-us1-1): `true` when the heading already had its anchor (FR-003:
+    /// reported, nothing written), dry run or not; `false` for a new anchor (written or, with
+    /// `--dry-run`, planned) and on refusal. Always present.
+    pub already_anchored: bool,
+    /// 012 FR-005: `true` with `--dry-run`; omitted when false.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub dry_run: bool,
     /// Why nothing was written (absent on success).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub refused: Option<AnchorRefusal>,
+    /// 012 FR-004: the mention changes of the write (empty lists for an existing anchor);
+    /// absent on refusal.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mention_changes: Option<crate::mention_changes::MentionChanges>,
+    /// 012 FR-013: with `{ headings = true }`, on a created or dry-run new anchor: the title's
+    /// name status; omitted otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title_name: Option<TitleName>,
+    /// 012 FR-007: the problems of `plumb.notlinks` (a malformed line makes the run incomplete;
+    /// the exit code and the write are unchanged); omitted when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub notlinks_problems: Vec<crate::notlinks::NotlinksProblem>,
+}
+
+/// data-model.md `TitleName` (012 FR-013): the anchored heading's title as a name.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+pub struct TitleName {
+    /// The title (008 FR-030: the heading text, a counting `heading`-form key removed).
+    pub title: String,
+    /// FR-010: no other heading has the title, so it names the new section.
+    pub carries_name: bool,
+    /// The number of headings with that title, this one included.
+    pub headings: usize,
+    /// With `carries_name`: D, the documents holding an open name mention of the new section
+    /// after the write; omitted otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub documents: Option<usize>,
+    /// With `carries_name`: N, the scanned documents; omitted otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scanned: Option<usize>,
+    /// With `carries_name`: D² > N (FR-011); omitted otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub common: Option<bool>,
+    /// With `common`: the `quiet_names` setting that would quiet the title, as the text prints
+    /// it: the entries in force (as written, in their order), then the title unless listed
+    /// (review 012-us2-1, Principle IV); omitted otherwise.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub quiet_names: Vec<String>,
 }
 
 /// data-model.md `AnchorResult.refused`: the rule, the location (`null` for an argument that
@@ -131,12 +181,17 @@ pub fn anchor(corpus: &Corpus, req: &AnchorRequest<'_>) -> AnchorRun {
     }
     let parsed = corpus.parse();
     match plan(corpus, &parsed, req) {
-        Ok((result, plan)) => AnchorRun {
-            result,
-            plan,
-            complete: true,
-            errors: Vec::new(),
-        },
+        Ok((mut result, plan)) => {
+            // 012 FR-007: `plumb.notlinks` is read as an advisory reader.
+            let (problems, ok) = crate::notlinks::advisory_state(corpus);
+            result.notlinks_problems = problems;
+            AnchorRun {
+                result,
+                plan,
+                complete: ok,
+                errors: Vec::new(),
+            }
+        }
         Err(r) => AnchorRun {
             result: AnchorResult {
                 refused: Some(*r),
@@ -430,6 +485,19 @@ fn plan(
 ) -> Result<(AnchorResult, EditPlan), Box<AnchorRefusal>> {
     let (d, range) = scope(corpus, parsed, req.scope)?;
     let path = &d.path;
+    // 012 FR-042: no heading of a generated file is anchored (also not with `--dry-run`).
+    if corpus.is_generated(path) {
+        return Err(refusal(
+            crate::validate::finding::RuleCode::GeneratedFile.as_str(),
+            Some(path),
+            None,
+            path.as_str(),
+            format!(
+                "{}; anchor the heading in the source the file is generated from",
+                super::generated_message(path)
+            ),
+        ));
+    }
     let text = &corpus.files()[path];
     let id = d.id.as_ref().expect("a usable document has an ID");
     let all = headings(text, d.managed.as_ref());
@@ -502,7 +570,13 @@ fn plan(
                 path: Some(path.clone()),
                 line: Some(s.anchor_line),
                 created: false,
+                dry_run: req.dry_run,
+                already_anchored: true,
                 refused: None,
+                // 012 FR-004: an existing anchor changes nothing.
+                mention_changes: Some(Default::default()),
+                title_name: None,
+                notlinks_problems: Vec::new(),
             },
             EditPlan::default(),
         ));
@@ -627,13 +701,27 @@ fn plan(
         ));
     }
     let address = format!("{id}#{name}");
+    // 012 FR-004: the mention changes of the write.
+    let report = crate::mention_changes::anchor_changes(
+        (corpus, parsed),
+        (&applied, &applied_parsed),
+        path,
+        marker_line,
+        &Address::parse(&address).expect("a valid anchor makes an address"),
+        h.text.as_deref(),
+    );
     Ok((
         AnchorResult {
             address: Some(address),
             path: Some(path.clone()),
             line: Some(marker_line),
-            created: true,
+            created: !req.dry_run,
+            dry_run: req.dry_run,
+            already_anchored: false,
             refused: None,
+            mention_changes: Some(report.changes),
+            title_name: report.title_name,
+            notlinks_problems: Vec::new(),
         },
         plan,
     ))
